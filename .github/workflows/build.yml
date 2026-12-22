@@ -56,6 +56,11 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Apply Vault21 Android launcher icons
+        run: |
+          cp -r android-icons/mipmap-* android/app/src/main/res/
+          find android/app/src/main/res/ -name "*.xml" -path "*/mipmap-anydpi*" -delete || true
+
       - name: Build Android Debug APK
         working-directory: android
         run: ./gradlew assembleDebug

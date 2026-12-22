@@ -1,49 +1,35 @@
-# Vault21 — Production Setup (Cloudflare D1 + EXE + APK)
+# Vault21 — Cloudflare Pages + D1 + EXE/APK Guide
 
-Frontend se saari technical settings hata di gayi hain. Backend sirf **ek baar** setup karna hai — uske baad app mein sirf **Sign Up / Login** aur aapka clean dashboard dikhega, aur har change automatically **Cloudflare D1** mein save hota jayega.
+No separate Worker needed! Cloudflare Pages khud frontend (`www/`) aur backend API (`functions/api/[[path]].js`) dono ko ek saath deploy kar deta hai.
 
-## Step 1: Cloudflare D1 Database & Worker Live Karein
+## 1) GitHub par Upload karein
+1. **github.com** par **Private** New Repository banayein (`vault21`).
+2. Is ZIP ki saari files upload/push kar dein (`.github/workflows/build.yml` aur `functions/api/[[path]].js` zaroor shamil hon).
 
-```bash
-npm install -g wrangler
-wrangler login
-wrangler d1 create vault21-db
-```
+## 2) Cloudflare Pages Connect karein
+1. **dash.cloudflare.com** → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Apni `vault21` GitHub repo select karein.
+3. Build settings:
+   - Framework preset: **None**
+   - Build command: *(khali chhor dein)*
+   - Build output directory: **`www`**
+4. **Save and Deploy** dabayein.
 
-1. Jo `database_id` mile, usay `cloudflare/wrangler.toml` mein paste karein.
-2. Database schema create karein:
-   ```bash
-   wrangler d1 execute vault21-db --remote --file=cloudflare/schema.sql
-   ```
-3. Worker secrets set karein:
-   ```bash
-   cd cloudflare
-   wrangler secret put SESSION_SECRET
-   wrangler secret put ALLOWED_ORIGIN
-   ```
-   *(Optional Google Login ke liye: `wrangler secret put GOOGLE_CLIENT_ID`)*
-4. Worker deploy karein:
-   ```bash
-   wrangler deploy
-   ```
+## 3) D1 Database Attach karein
+1. **Storage & Databases** → **D1 SQL Database** → **Create** → naam `vault21-db`.
+2. Us database ke **Console** tab mein `cloudflare/schema.sql` ka text paste kar ke **Execute** dabayein.
+3. Apne Pages project (`vault21`) → **Settings** → **Bindings** → **Add → D1 database**:
+   - Variable name: **`DB`**
+   - D1 database: **`vault21-db`**
+4. **Settings** → **Variables and Secrets** → **Add**:
+   - Type **Secret** → Name **`SESSION_SECRET`** → Value: koi bhi 32+ random characters.
+   - Type **Text** → Name **`ALLOWED_ORIGIN`** → Value: **`*`**
+5. Pages → **Deployments** → **Retry deployment** (ya GitHub par koi change push karein).
 
-## Step 2: Backend URL Connect Karein (Sirf 1 Line)
-
-Jo Worker URL mile (maslan `https://vault21-api.yourname.workers.dev`), usay `www/config.js` mein paste kar dein:
-
-```js
-window.VAULT21_CONFIG = {
-  API_BASE: "https://vault21-api.yourname.workers.dev"
-};
-```
-
-## Step 3: GitHub Actions se Windows `.exe` aur Android `.apk` Banayein
-
-1. GitHub par **Private** New Repository banayein.
-2. Is ZIP ki saari files (including `.github/workflows/build.yml` aur updated `www/config.js`) push / upload kar dein.
-3. Repo ke **Actions** tab mein jayein → `Build Vault21 (EXE & APK)` run hoga.
-4. Green tick aane par **Artifacts** se download kar lein:
-   - `Vault21-Windows-EXE` (Laptop)
-   - `Vault21-Android-APK` (Mobile)
-
-Dono apps ek hi Cloudflare D1 account se automatically real-time sync rahengi.
+## 4) EXE & APK ke liye (Optional sync URL)
+- Web version (`https://vault21.pages.dev`) bina kisi URL edit ke seedha kaam karta hai.
+- Desktop `.exe` aur Android `.apk` ko usi D1 database se connect karne ke liye GitHub mein `www/config.js` edit karein:
+  ```js
+  window.VAULT21_CONFIG = { API_BASE: "https://vault21.pages.dev" };
+  ```
+- Phir GitHub → **Actions** tab → `Build Vault21 (EXE & APK)` run hone ke baad **Artifacts** se download kar lein.

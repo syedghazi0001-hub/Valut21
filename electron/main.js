@@ -8,8 +8,9 @@ function createWindow() {
     minWidth: 420,
     minHeight: 560,
     autoHideMenuBar: true,
-    backgroundColor: "#0c0e12",
+    backgroundColor: "#f3f6fa",
     title: "Vault21",
+    icon: path.join(__dirname, "../www/assets/logo.png"),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true

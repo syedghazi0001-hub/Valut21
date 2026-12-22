@@ -13,10 +13,12 @@
     "productName": "Vault21",
     "files": [
       "www/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "build/**/*"
     ],
     "win": {
-      "target": "portable"
+      "target": "portable",
+      "icon": "build/icon.ico"
     },
     "portable": {
       "artifactName": "Vault21-Windows.exe"

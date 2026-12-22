@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="no-referrer" />
   <title>Vault21</title>
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -392,6 +398,10 @@
     }
     .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
 
+    .svc-select-wrap { margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+    .svc-select-wrap label { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+    .svc-select { flex: 1; width: 100%; padding: 9px 12px; border-radius: 9px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 14px; font-weight: 600; box-shadow: 0 2px 0 var(--border); cursor: pointer; outline: none; }
+    .svc-select:focus { border-color: var(--blue); }
     .svc-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .svc-detail-box {
       background: var(--surface-alt);
@@ -543,7 +553,7 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
-    const API_BASE = ((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || "").replace(/\/$/, "");
+    const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
     const PREF_KEY = "vault21_prefs_v7";
@@ -873,16 +883,20 @@
             <button class="btn btn-primary btn-sm" id="mpAddSvc">+ Add Service</button>
           </div>
           ${conns.length ? `
-            <div class="svc-buttons">
-              ${conns.map(item => {
-                const tool = state.tools.find(x => x.id === item.toolId);
-                return `<button class="btn btn-sm ${item.id === activeId ? "btn-primary" : ""}" data-cid="${item.id}">${esc(tool?.name || "Platform")}</button>`;
-              }).join("")}
+            <div class="svc-select-wrap">
+              <label for="mpSvcSelect">Used For</label>
+              <select id="mpSvcSelect" class="svc-select">
+                ${conns.map(item => {
+                  const tool = state.tools.find(x => x.id === item.toolId);
+                  const label = (item.purpose && item.purpose.trim()) ? item.purpose.trim() : (tool?.name || "Service");
+                  return `<option value="${item.id}" ${item.id === activeId ? "selected" : ""}>${esc(label)}</option>`;
+                }).join("")}
+              </select>
             </div>
             ${c ? `
               <div class="svc-detail-box">
                 <div class="kv-list">
-                  <div class="kv-item"><div class="kv-label">Used For</div><div class="kv-val">${esc(c.purpose || "—")}</div></div>
+                  <div class="kv-item"><div class="kv-label">Platform</div><div class="kv-val">${esc(t?.name || "—")}</div></div>
                   <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
                   <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
                   <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
@@ -893,7 +907,7 @@
           ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong> ${esc(p.note)}</div>` : ""}
         `, body => {
           body.querySelector("#mpAddSvc").addEventListener("click", () => addServiceModal(p));
-          body.querySelectorAll("[data-cid]").forEach(b => b.addEventListener("click", () => { activeId = b.dataset.cid; paint(); }));
+          const sel = body.querySelector("#mpSvcSelect"); if (sel) sel.addEventListener("change", () => { activeId = sel.value; sfx(); paint(); });
           const pwT = body.querySelector("#pwToggle");
           if (pwT) {
             let shown = false;
