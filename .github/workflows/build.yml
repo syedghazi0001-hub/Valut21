@@ -21,13 +21,13 @@ jobs:
         run: npm install
 
       - name: Build Portable Windows EXE
-        run: npx electron-builder --win portable --publish never
+        run: npx electron-builder --win nsis --publish never
 
       - name: Upload Vault21 Windows EXE
         uses: actions/upload-artifact@v4
         with:
-          name: Vault21-Windows-EXE
-          path: dist/*.exe
+          name: Vault21-Windows-Installer
+          path: dist/Vault21-Setup.exe
 
   build-android-apk:
     runs-on: ubuntu-latest

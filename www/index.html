@@ -629,7 +629,7 @@
       d.projects.forEach(p => {
         p.connections = Array.isArray(p.connections) ? p.connections : [];
         p.connections.forEach(c => { c.purpose = c.purpose || ""; c.password = c.password || ""; c.link = c.link || ""; });
-        p.note = p.note || ""; p.pinned = !!p.pinned;
+        p.note = p.note || ""; p.liveUrl = p.liveUrl || ""; p.pinned = !!p.pinned; (p.connections || []).forEach(c => { c.note = c.note || ""; });
       });
       return d;
     }
@@ -637,7 +637,7 @@
     let authMode = "login"; // login | signup
     let currentUser = null; // { email, token, password }
     let state = emptyVault();
-    let prefs = loadJSON(PREF_KEY) || { theme: "light", sound: true, autoLockMin: 15 };
+    let prefs = loadJSON(PREF_KEY) || { theme: "light", sound: true, autoLockMin: 0 };
     let activeTab = "dashboard";
     let fTool = "all", fGmail = "all", fStatus = "all", query = "";
     let dashCollapsed = { projects: false, gmails: true, tools: true };
@@ -679,6 +679,7 @@
     ["click", "keydown", "pointermove"].forEach(ev => document.addEventListener(ev, resetAutoLock, { passive: true }));
 
     function signOut(locked = false) {
+      try { localStorage.removeItem(SESSION_KEY); } catch {}
       currentUser = null;
       state = emptyVault();
       localStorage.removeItem(SESSION_KEY);
@@ -798,6 +799,7 @@
           }
         }
 
+        try { localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser)); } catch {}
         document.getElementById("authScreen").classList.remove("open");
         document.getElementById("appShell").classList.add("open");
         resetAutoLock();
@@ -872,14 +874,20 @@
     function viewProjectModal(p, selectedConnId = null) {
       const conns = p.connections || [];
       let activeId = selectedConnId || (conns[0]?.id || null);
+      const liveHref = urlOf(p.liveUrl);
       function paint() {
         const c = conns.find(x => x.id === activeId);
+        const t = c ? state.tools.find(x => x.id === c.toolId) : null;
         const g = c ? state.gmails.find(x => x.id === c.gmailId) : null;
         const pwVal = c ? (c.password || g?.password || "") : "";
+        const noteVal = c ? (c.note || "").trim() : "";
         const url = c ? urlOf(c.link) : "";
         openModal(p.name, `
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap">
-            <span class="status status-${p.status}">${p.status}</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="status status-${p.status}">${p.status}</span>
+              ${liveHref ? `<a class="btn btn-sm" href="${esc(liveHref)}" target="_blank" rel="noopener" style="text-decoration:none">Open Live Link</a>` : ""}
+            </div>
             <button class="btn btn-primary btn-sm" id="mpAddSvc">+ Add Service</button>
           </div>
           ${conns.length ? `
@@ -896,22 +904,34 @@
             ${c ? `
               <div class="svc-detail-box">
                 <div class="kv-list">
-                  <div class="kv-item"><div class="kv-label">Platform</div><div class="kv-val">${esc(t?.name || "—")}</div></div>
+                  <div class="kv-item"><div class="kv-label">Platform</div><div class="kv-val fw">${esc(t?.name || "—")}</div></div>
                   <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
                   <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
                   <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
+                  <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${noteVal ? `<button class="btn btn-sm" id="noteToggle">Show Note</button><div id="noteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(noteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
                 </div>
               </div>
             ` : ""}
           ` : `<div class="svc-detail-box muted">No platforms added yet.</div>`}
-          ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong> ${esc(p.note)}</div>` : ""}
+          ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Project Note:</strong> ${esc(p.note)}</div>` : ""}
         `, body => {
           body.querySelector("#mpAddSvc").addEventListener("click", () => addServiceModal(p));
-          const sel = body.querySelector("#mpSvcSelect"); if (sel) sel.addEventListener("change", () => { activeId = sel.value; sfx(); paint(); });
+          const sel = body.querySelector("#mpSvcSelect");
+          if (sel) sel.addEventListener("change", () => { activeId = sel.value; sfx(); paint(); });
           const pwT = body.querySelector("#pwToggle");
           if (pwT) {
             let shown = false;
             pwT.addEventListener("click", () => { shown = !shown; body.querySelector("#pwText").textContent = shown ? pwVal : "••••••"; pwT.textContent = shown ? "Hide" : "Show"; sfx(); });
+          }
+          const nT = body.querySelector("#noteToggle");
+          if (nT) {
+            let nShown = false;
+            nT.addEventListener("click", () => {
+              nShown = !nShown;
+              body.querySelector("#noteText").style.display = nShown ? "block" : "none";
+              nT.textContent = nShown ? "Hide Note" : "Show Note";
+              sfx();
+            });
           }
         });
       }
@@ -963,13 +983,14 @@
           <div class="field"><label>Gmail</label><select name="gmailId">${state.gmails.map(g=>`<option value="${g.id}">${esc(g.email)}</option>`).join("")}</select></div>
           <div class="field"><label>Link</label><input name="link" placeholder="https://..." /></div>
           <div class="field"><label>Password (optional)</label><input name="password" type="password" /></div>
+          <div class="field"><label>Custom Note (optional)</label><textarea name="note" rows="2" placeholder="Note for this service..."></textarea></div>
           <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
         </form>
       `, body => {
         body.querySelector("#sf").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          const nc = { id: uid("c"), purpose: fd.get("purpose").trim(), toolId: fd.get("toolId"), gmailId: fd.get("gmailId"), link: fd.get("link").trim(), password: fd.get("password") };
+          const nc = { id: uid("c"), purpose: fd.get("purpose").trim(), toolId: fd.get("toolId"), gmailId: fd.get("gmailId"), link: fd.get("link").trim(), password: fd.get("password"), note: (fd.get("note") || "").trim() };
           p.connections.push(nc);
           await save(); sfx(true); render(); viewProjectModal(p, nc.id); toast("Saved");
         });
@@ -982,6 +1003,7 @@
       openModal(p ? "Edit Project" : "New Project", `
         <form id="pf">
           <div class="field"><label>Project Name</label><input name="name" required value="${esc(p?.name||"")}" /></div>
+          <div class="field"><label>Live Link (optional)</label><input name="liveUrl" placeholder="https://example.com" value="${esc(p?.liveUrl||"")}" /></div>
           <div class="field"><label>Status</label><select name="status">${["Live","Paused","Archived"].map(s=>`<option ${(p?.status||"Live")===s?"selected":""}>${s}</option>`).join("")}</select></div>
           <label class="check-row"><input type="checkbox" name="pinned" ${p?.pinned?"checked":""} /> Pin to Top 5</label>
           <div class="field"><label>Platforms & Gmails</label><div id="cArea"></div><button type="button" class="btn btn-sm" id="addC">+ Add Row</button></div>
@@ -1001,6 +1023,7 @@
               <select data-i="${i}" data-f="gmailId">${state.gmails.map(g=>`<option value="${g.id}" ${c.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
               <input placeholder="Link" value="${esc(c.link)}" data-i="${i}" data-f="link"/>
               <input placeholder="Password (optional)" value="${esc(c.password)}" data-i="${i}" data-f="password"/>
+              <input placeholder="Custom note (optional)" value="${esc(c.note||"")}" data-i="${i}" data-f="note"/>
               <button type="button" class="btn btn-danger btn-sm" data-rm="${i}">Remove</button>
             `;
             area.appendChild(box);
@@ -1009,14 +1032,14 @@
           area.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => { conns.splice(Number(b.dataset.rm), 1); draw(); }));
         }
         draw();
-        body.querySelector("#addC").addEventListener("click", () => { conns.push({ id: uid("c"), purpose:"", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link:"", password:"" }); draw(); });
+        body.querySelector("#addC").addEventListener("click", () => { conns.push({ id: uid("c"), purpose:"", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link:"", password:"", note:"" }); draw(); });
         body.querySelector("#pf").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const item = {
-            id: p?.id || uid("p"), name: fd.get("name").trim(), status: fd.get("status"),
+            id: p?.id || uid("p"), name: fd.get("name").trim(), liveUrl: (fd.get("liveUrl") || "").trim(), status: fd.get("status"),
             pinned: fd.get("pinned") === "on", note: fd.get("note").trim(),
-            connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim() }))
+            connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim(), note: (c.note || "").trim() }))
           };
           if (p) state.projects[state.projects.findIndex(x=>x.id===p.id)] = item;
           else state.projects.unshift(item);
@@ -1087,15 +1110,17 @@
 
     function fillProjects(tb, list, allowDelete) {
       tb.innerHTML = "";
-      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="5">No projects yet.</td></tr>`; return; }
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="6">No projects yet.</td></tr>`; return; }
       list.forEach(p => {
         const conns = p.connections || [];
         const gCount = new Set(conns.map(c => c.gmailId)).size;
+        const liveHref = urlOf(p.liveUrl);
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="fw">${esc(p.name)}${p.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td class="fw">${esc(p.name)}</td>
           <td><button class="btn btn-primary btn-sm" data-view>View (${conns.length})</button></td>
           <td class="muted">${gCount}</td>
+          <td>${liveHref ? `<a class="btn btn-sm" href="${esc(liveHref)}" target="_blank" rel="noopener" style="text-decoration:none">Open</a>` : `<span class="muted">—</span>`}</td>
           <td><span class="status status-${p.status}">${p.status}</span></td>
           <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
         `;
@@ -1115,7 +1140,7 @@
         const cnt = state.projects.reduce((s, p) => s + (p.connections||[]).filter(c => c.gmailId === g.id).length, 0);
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="fw mono">${esc(g.email)}${g.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td class="fw mono">${esc(g.email)}</td>
           <td class="muted">${esc(g.label || "—")}</td>
           <td><button class="btn btn-primary btn-sm" data-view>View (${cnt})</button></td>
           <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
@@ -1140,7 +1165,7 @@
         const gCnt = new Set(cs.map(c => c.gmailId)).size;
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="fw">${esc(t.name)}${t.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td class="fw">${esc(t.name)}</td>
           <td><button class="btn btn-primary btn-sm" data-view>View (${pCnt})</button></td>
           <td class="muted">${gCnt}</td>
           <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
@@ -1181,7 +1206,7 @@
               <button class="btn btn-primary btn-sm" id="dp">+ Project</button>
             </div>
             <div class="dash-body">
-              <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Status</th><th class="right">Action</th></tr></thead><tbody id="tbDP"></tbody></table></div>
+              <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Action</th></tr></thead><tbody id="tbDP"></tbody></table></div>
               ${state.projects.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaP">${dashShowAll.projects ? "Show Top 5" : `View All (${state.projects.length})`}</button></div>` : ""}
             </div>
           </section>
@@ -1240,7 +1265,7 @@
             </div>
             <button class="btn btn-primary btn-sm" id="addP">+ Project</button>
           </div>
-          <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
+          <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
         `;
         root.querySelector("#fT").addEventListener("change", e => { fTool = e.target.value; render(); });
         root.querySelector("#fG").addEventListener("change", e => { fGmail = e.target.value; render(); });
@@ -1318,6 +1343,34 @@
     });
 
     applyPrefs();
+
+    // Auto-restore saved session so user doesn't have to log in every time
+    (async () => {
+      const saved = loadJSON(SESSION_KEY);
+      if (!saved || !saved.email || !saved.password) return;
+      currentUser = saved;
+      try {
+        if (API_BASE && saved.token) {
+          const vr = await fetch(API_BASE + "/api/vault", { headers: { Authorization: "Bearer " + saved.token } });
+          if (vr.status === 401) {
+            currentUser = null;
+            try { localStorage.removeItem(SESSION_KEY); } catch {}
+            return;
+          }
+          const vd = await vr.json().catch(() => ({}));
+          state = vd.blob ? migrate(await decryptVault(vd.blob, saved.password)) : emptyVault();
+        } else {
+          const enc = loadJSON("vault21_enc_u_" + saved.email);
+          state = enc ? migrate(await decryptVault(enc, saved.password)) : starterVault();
+        }
+        document.getElementById("authScreen").classList.remove("open");
+        document.getElementById("appShell").classList.add("open");
+        resetAutoLock();
+        go("dashboard");
+      } catch {
+        // Keep saved session for offline retry
+      }
+    })();
   </script>
 </body>
 </html>

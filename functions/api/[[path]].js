@@ -1,4 +1,4 @@
-const SESSION_TTL_SEC = 60 * 60 * 12;
+const SESSION_TTL_SEC = 60 * 60 * 24 * 90;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
