@@ -532,9 +532,17 @@
         <h1 class="page-title" id="pageTitle">Dashboard</h1>
         <div class="topbar-right">
           <input id="searchInput" class="search-input" type="text" placeholder="Search..." autocomplete="off" />
+          <button class="btn" id="syncBtn" title="Sync from database">Refresh</button>
           <button class="btn btn-primary" id="addBtn">+ Add</button>
         </div>
       </header>
+      <div id="updateBanner" style="display:none;background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1e40af;padding:8px 20px;font-size:13px;font-weight:600;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span id="updateText">Update available — please check the latest update.</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-primary btn-sm" id="updateReloadBtn">Reload</button>
+          <button class="btn btn-sm" id="updateDismissBtn">Close</button>
+        </div>
+      </div>
       <main class="content" id="viewRoot"></main>
     </div>
   </div>
@@ -553,6 +561,7 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
+    const APP_VERSION = "2.1.0";
     const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
@@ -1333,6 +1342,79 @@
     document.getElementById("navList").addEventListener("click", e => { const b = e.target.closest(".nav-btn"); if (b) go(b.dataset.tab); });
     document.getElementById("brandBtn").addEventListener("click", () => go("dashboard"));
     document.getElementById("addBtn").addEventListener("click", quickAdd);
+
+    let lastAutoSync = 0;
+    let isSyncing = false;
+
+    async function checkForUpdate() {
+      if (!API_BASE) return;
+      try {
+        const res = await fetch(API_BASE + "/api/health", { cache: "no-store" });
+        if (!res.ok) return;
+        const info = await res.json().catch(() => ({}));
+        if (info.appVersion && info.appVersion !== APP_VERSION) {
+          const banner = document.getElementById("updateBanner");
+          const txt = document.getElementById("updateText");
+          if (banner && txt) {
+            txt.textContent = `Update available (v${info.appVersion}) — please refresh or check the latest update.`;
+            banner.style.display = "flex";
+          }
+        }
+      } catch {}
+    }
+
+    async function syncFromCloud(manual = false) {
+      if (!currentUser || isSyncing) return;
+      const btn = document.getElementById("syncBtn");
+      isSyncing = true;
+      if (btn && manual) { btn.disabled = true; btn.textContent = "Syncing..."; }
+      try {
+        if (API_BASE && currentUser.token) {
+          const vr = await fetch(API_BASE + "/api/vault", {
+            headers: { Authorization: "Bearer " + currentUser.token },
+            cache: "no-store"
+          });
+          if (vr.status === 401) {
+            signOut(false);
+            toast("Session expired — please sign in again");
+            return;
+          }
+          if (!vr.ok) throw new Error("sync_fail");
+          const vd = await vr.json().catch(() => ({}));
+          if (vd.blob) {
+            state = migrate(await decryptVault(vd.blob, currentUser.password));
+          }
+          render();
+          if (manual) toast("Synced");
+          checkForUpdate();
+        } else {
+          const enc = loadJSON("vault21_enc_u_" + currentUser.email);
+          if (enc) state = migrate(await decryptVault(enc, currentUser.password));
+          render();
+          if (manual) toast("Refreshed");
+        }
+        lastAutoSync = Date.now();
+      } catch {
+        if (manual) toast("Sync failed — check internet");
+      } finally {
+        isSyncing = false;
+        if (btn && manual) { btn.disabled = false; btn.textContent = "Refresh"; }
+      }
+    }
+
+    const syncBtn = document.getElementById("syncBtn");
+    if (syncBtn) syncBtn.addEventListener("click", () => { sfx(); syncFromCloud(true); });
+    const updReload = document.getElementById("updateReloadBtn");
+    if (updReload) updReload.addEventListener("click", () => { location.reload(); });
+    const updDismiss = document.getElementById("updateDismissBtn");
+    if (updDismiss) updDismiss.addEventListener("click", () => { document.getElementById("updateBanner").style.display = "none"; });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && currentUser && Date.now() - lastAutoSync > 15000) syncFromCloud(false);
+    });
+    window.addEventListener("focus", () => {
+      if (currentUser && Date.now() - lastAutoSync > 15000) syncFromCloud(false);
+    });
     document.getElementById("lockBtn").addEventListener("click", () => signOut(true));
     document.getElementById("themeBtn").addEventListener("click", () => { prefs.theme = prefs.theme === "light" ? "dark" : "light"; applyPrefs(); sfx(); });
     document.getElementById("soundBtn").addEventListener("click", () => { prefs.sound = !prefs.sound; applyPrefs(); if (prefs.sound) sfx(true); });
