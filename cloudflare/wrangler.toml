@@ -1,0 +1,16 @@
+name = "vault21-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# Create D1 database first:
+#   npx wrangler d1 create vault21-db
+# Then paste the returned database_id below:
+[[d1_databases]]
+binding = "DB"
+database_name = "vault21-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# DO NOT put secrets in this file! Run:
+#   npx wrangler secret put SESSION_SECRET
+#   npx wrangler secret put GOOGLE_CLIENT_ID
+#   npx wrangler secret put ALLOWED_ORIGIN

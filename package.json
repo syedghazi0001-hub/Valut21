@@ -1,0 +1,34 @@
+{
+  "name": "vault21",
+  "version": "1.0.0",
+  "description": "Offline-first Gmail, Tool & Project Manager with tactile micro-interactions",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable",
+    "build:apk": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "build": {
+    "appId": "com.vault21.manager",
+    "productName": "Vault21",
+    "files": [
+      "www/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "portable": {
+      "artifactName": "Vault21-Windows.exe"
+    }
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  }
+}

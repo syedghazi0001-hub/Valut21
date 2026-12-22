@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Vault21</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="config.js"></script>
+  <style>
+    :root {
+      --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+
+      --bg: #f3f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --row-hover: #f4f8ff;
+      --border: #dfe6ef;
+      --border-strong: #c2cedf;
+      --text: #0f172a;
+      --text-muted: #526074;
+      --text-dim: #8a97ab;
+
+      --blue: #2563eb;
+      --blue-dark: #1d4ed8;
+      --blue-lip: #1e40af;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+
+      --green: #047857;
+      --green-soft: #ecfdf5;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --red: #dc2626;
+      --red-lip: #991b1b;
+      --red-soft: #fef2f2;
+      --btn-lip: #cbd5e1;
+      --sidebar-w: 220px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #162032;
+      --surface-alt: #121b2b;
+      --row-hover: #1b2a44;
+      --border: #263449;
+      --border-strong: #374a66;
+      --text: #f1f5f9;
+      --text-muted: #a6b4c8;
+      --text-dim: #6f8098;
+
+      --blue: #3b82f6;
+      --blue-dark: #2563eb;
+      --blue-lip: #1d4ed8;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --blue-border: rgba(59, 130, 246, 0.4);
+
+      --green: #34d399;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-lip: #991b1b;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --btn-lip: #0b1120;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body, button, input, select, textarea, table, th, td { font-family: var(--font-sans); }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .mono { font-family: var(--font-mono); font-size: 13px; }
+
+    /* Auth Screen */
+    .auth-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .auth-screen.open { display: flex; }
+
+    .auth-box {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 28px 26px;
+      text-align: center;
+    }
+    .auth-logo { width: 56px; height: 56px; border-radius: 10px; border: 1px solid var(--border-strong); margin-bottom: 10px; }
+    .auth-title { font-size: 21px; font-weight: 800; color: var(--blue); margin: 0 0 18px; letter-spacing: -0.02em; }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .auth-err { font-size: 12.5px; color: var(--red); font-weight: 600; min-height: 18px; margin: 6px 0 8px; }
+    .divider { border-top: 1px solid var(--border); margin: 16px 0; }
+
+    /* App Shell */
+    .shell { display: none; min-height: 100vh; }
+    .shell.open { display: flex; }
+
+    .sidebar {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border-strong);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 4px 18px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .brand-logo { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-strong); }
+    .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--blue); }
+
+    .nav-list { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+
+    /* 3D Tactile Push Buttons ONLY */
+    .nav-btn, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-bottom: 3px solid var(--btn-lip);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .nav-btn { width: 100%; justify-content: space-between; background: var(--surface-alt); padding: 10px 12px; }
+    .nav-btn:hover, .btn:hover { background: var(--row-hover); border-color: var(--blue); border-bottom-color: var(--blue-dark); color: var(--blue); }
+    .nav-btn:active, .btn:active { transform: translateY(2px); border-bottom-width: 1px; margin-top: 2px; margin-bottom: -2px; }
+
+    .nav-btn.active, .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue-dark);
+      border-bottom: 3px solid var(--blue-lip);
+    }
+    .nav-btn.active:hover, .btn-primary:hover { background: var(--blue-dark); border-color: var(--blue-lip); color: #fff; }
+
+    .btn-danger { color: var(--red); border-color: rgba(220,38,38,0.35); border-bottom-color: rgba(220,38,38,0.45); }
+    .btn-danger:hover { background: var(--red-soft); border-color: var(--red); border-bottom-color: var(--red-lip); color: var(--red); }
+
+    .btn-sm { padding: 6px 11px; font-size: 12.5px; border-bottom-width: 2.5px; }
+    .btn-sm:active { transform: translateY(1.5px); border-bottom-width: 1px; margin-top: 1.5px; margin-bottom: -1.5px; }
+
+    .nav-count {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .nav-btn.active .nav-count { background: rgba(255,255,255,0.22); border-color: transparent; color: #fff; }
+
+    .sidebar-foot { border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+
+    /* Main */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 15px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 15;
+    }
+    .page-title { font-size: 20px; font-weight: 800; margin: 0; letter-spacing: -0.02em; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .search-input {
+      width: 240px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--blue); background: var(--surface); }
+
+    .content { padding: 24px 26px 56px; max-width: 1120px; width: 100%; }
+
+    /* Stats Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      margin-bottom: 22px;
+    }
+    .stat { padding: 17px 20px; border-right: 1px solid var(--border); cursor: pointer; }
+    .stat:last-child { border-right: none; }
+    .stat:hover { background: var(--row-hover); }
+    .stat-lbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+    .stat-num { font-size: 27px; font-weight: 800; color: var(--blue); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* Dashboard Dropdown Sections */
+    .dash-section {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .dash-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 18px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      flex-wrap: wrap;
+    }
+    .dash-head:hover { background: var(--row-hover); }
+    .dash-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .dash-body { display: block; }
+    .dash-section.collapsed .dash-body { display: none; }
+    .dash-section.collapsed .dash-head { border-bottom: none; }
+    .dash-foot {
+      padding: 10px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      justify-content: center;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .toolbar-title { font-size: 15px; font-weight: 700; margin: 0; }
+    .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .select {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* Tables */
+    .table-box {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+    .dash-section .table-box { border: none; border-radius: 0; }
+
+    table { width: 100%; border-collapse: collapse; min-width: 540px; }
+    thead th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--row-hover); }
+    tbody td { padding: 14px 18px; font-size: 13.5px; vertical-align: middle; }
+
+    .fw { font-weight: 700; color: var(--text); }
+    .muted { color: var(--text-muted); }
+    .right { text-align: right; }
+    .acts { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+
+    .pin-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      border: 1px solid var(--blue-border);
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .status {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 4px;
+    }
+    .status-Live { background: var(--green-soft); color: var(--green); }
+    .status-Paused { background: var(--amber-soft); color: var(--amber); }
+    .status-Archived { background: var(--surface-alt); color: var(--text-dim); border: 1px solid var(--border); }
+    .empty td { text-align: center; padding: 28px 18px; color: var(--text-muted); }
+
+    /* Modal */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 22px 24px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 13px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
+
+    .svc-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .svc-detail-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 16px 18px;
+    }
+
+    .kv-list { display: flex; flex-direction: column; gap: 11px; }
+    .kv-item {
+      display: grid;
+      grid-template-columns: 105px 1fr;
+      gap: 10px;
+      align-items: center;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .kv-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .kv-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); }
+    .kv-val { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; word-break: break-all; }
+    .link-a { color: var(--blue); text-decoration: none; font-weight: 600; }
+    .link-a:hover { text-decoration: underline; }
+
+    .field { margin-bottom: 13px; text-align: left; }
+    .field label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+      color: var(--text);
+      outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); background: var(--surface); }
+
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 14px; cursor: pointer; }
+    .check-row input { width: 16px; height: 16px; accent-color: var(--blue); }
+
+    .svc-editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .toasts { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+    .toast { background: var(--text); color: var(--surface); padding: 9px 15px; border-radius: 6px; font-size: 13px; font-weight: 600; }
+
+    @media (max-width: 820px) {
+      .shell.open { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border-strong); padding: 12px; }
+      .brand { padding-bottom: 10px; margin-bottom: 10px; }
+      .nav-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .sidebar-foot { flex-direction: row; flex-wrap: wrap; border-top: none; padding-top: 8px; }
+      .sidebar-foot .btn { flex: 1; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .stat { border-bottom: 1px solid var(--border); }
+      .topbar { padding: 13px 15px; flex-wrap: wrap; }
+      .topbar-right, .search-input { width: 100%; }
+      .content { padding: 14px; }
+      .kv-item { grid-template-columns: 1fr; gap: 4px; }
+      .svc-editor { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Standard Professional Login / Sign Up Screen -->
+  <div class="auth-screen open" id="authScreen">
+    <div class="auth-box">
+      <img class="auth-logo" src="data:image/jpeg;base64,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" alt="Vault21" />
+      <h1 class="auth-title">Vault21</h1>
+
+      <div class="auth-tabs">
+        <button type="button" class="btn btn-sm btn-primary" id="tabLogin">Sign In</button>
+        <button type="button" class="btn btn-sm" id="tabSignup">Create Account</button>
+      </div>
+
+      <form id="authForm">
+        <div class="field">
+          <label>Email</label>
+          <input type="email" id="authEmail" placeholder="you@gmail.com" required autocomplete="email" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="authPass" placeholder="8+ characters" minlength="8" required autocomplete="current-password" />
+        </div>
+        <div class="auth-err" id="authErr"></div>
+        <button type="submit" class="btn btn-primary" style="width:100%" id="authSubmit">Sign In</button>
+      </form>
+
+      <div class="divider"></div>
+      <button type="button" class="btn" style="width:100%" id="googleBtn">Continue with Google</button>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div class="shell" id="appShell">
+    <aside class="sidebar">
+      <div class="brand" id="brandBtn">
+        <img class="brand-logo" src="data:image/jpeg;base64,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" alt="Vault21" />
+        <div class="brand-name">Vault21</div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-btn active" data-tab="dashboard"><span>Dashboard</span></button>
+        <button class="nav-btn" data-tab="projects"><span>Projects</span><span class="nav-count" id="cntP">0</span></button>
+        <button class="nav-btn" data-tab="gmails"><span>Gmails</span><span class="nav-count" id="cntG">0</span></button>
+        <button class="nav-btn" data-tab="tools"><span>Platforms</span><span class="nav-count" id="cntT">0</span></button>
+        <button class="nav-btn" data-tab="account"><span>Account</span></button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <button class="btn btn-sm" id="themeBtn" style="width:100%">Dark Theme</button>
+        <button class="btn btn-sm" id="soundBtn" style="width:100%">Sound: On</button>
+        <button class="btn btn-sm" id="lockBtn" style="width:100%">Lock</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <h1 class="page-title" id="pageTitle">Dashboard</h1>
+        <div class="topbar-right">
+          <input id="searchInput" class="search-input" type="text" placeholder="Search..." autocomplete="off" />
+          <button class="btn btn-primary" id="addBtn">+ Add</button>
+        </div>
+      </header>
+      <main class="content" id="viewRoot"></main>
+    </div>
+  </div>
+
+  <div class="backdrop" id="backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title" id="modalTitle">Details</h2>
+        <button class="btn btn-sm" id="modalClose">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
+
+  <script>
+    const API_BASE = ((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || "").replace(/\/$/, "");
+    const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
+    const SESSION_KEY = "vault21_session_v7";
+    const PREF_KEY = "vault21_prefs_v7";
+    const PBKDF2_ITER = 600000;
+
+    const emptyVault = () => ({ gmails: [], tools: [], projects: [] });
+    const starterVault = () => ({
+      gmails: [
+        { id: "g1", email: "dev.alpha@gmail.com", label: "Main Dev", password: "demo-alpha-pass", note: "Primary GitHub & Cloudflare", pinned: true },
+        { id: "g2", email: "cloud.ops@gmail.com", label: "Client DB", password: "demo-cloud-pass", note: "Supabase databases", pinned: true },
+        { id: "g3", email: "lab.tests@gmail.com", label: "Sandbox", password: "", note: "Free tier experiments", pinned: false }
+      ],
+      tools: [
+        { id: "t1", name: "GitHub", pinned: true },
+        { id: "t2", name: "Cloudflare", pinned: true },
+        { id: "t3", name: "Supabase", pinned: true },
+        { id: "t4", name: "Vercel", pinned: false }
+      ],
+      projects: [
+        {
+          id: "p1", name: "Client SaaS App", status: "Live", pinned: true, note: "",
+          connections: [
+            { id: "c1", purpose: "Source Code", toolId: "t1", gmailId: "g1", link: "https://github.com/alpha/saas", password: "" },
+            { id: "c2", purpose: "Hosting", toolId: "t2", gmailId: "g1", link: "https://saas.pages.dev", password: "" },
+            { id: "c3", purpose: "Database & Auth", toolId: "t3", gmailId: "g2", link: "https://supabase.com/dashboard", password: "db-special-pass" }
+          ]
+        },
+        {
+          id: "p2", name: "Vault21 App", status: "Live", pinned: true, note: "",
+          connections: [
+            { id: "c4", purpose: "Source & Build", toolId: "t1", gmailId: "g1", link: "https://github.com/alpha/vault21", password: "" }
+          ]
+        }
+      ]
+    });
+
+    const loadJSON = k => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch { return null; } };
+
+    // Web Crypto AES-256-GCM + PBKDF2-SHA256
+    const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+    async function deriveKey(password, saltBytes, iter = PBKDF2_ITER) {
+      const mat = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: iter, hash: "SHA-256" }, mat, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    }
+
+    async function hashPw(password, saltB64) {
+      const salt = saltB64 ? unb64(saltB64) : crypto.getRandomValues(new Uint8Array(32));
+      const mat = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: PBKDF2_ITER, hash: "SHA-256" }, mat, 256);
+      return { salt: b64(salt), hash: b64(bits) };
+    }
+
+    async function encryptVault(obj, password) {
+      const salt = crypto.getRandomValues(new Uint8Array(32));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(password, salt);
+      const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj)));
+      return { ciphertext: b64(ct), iv: b64(iv), salt: b64(salt) };
+    }
+
+    async function decryptVault(blob, password) {
+      const key = await deriveKey(password, unb64(blob.salt));
+      const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(blob.iv) }, key, unb64(blob.ciphertext));
+      return JSON.parse(new TextDecoder().decode(pt));
+    }
+
+    function migrate(d) {
+      if (!d || !Array.isArray(d.gmails) || !Array.isArray(d.tools) || !Array.isArray(d.projects)) return emptyVault();
+      d.gmails.forEach(g => { g.password = g.password || ""; g.note = g.note || ""; g.pinned = !!g.pinned; });
+      d.tools.forEach(t => { t.pinned = !!t.pinned; });
+      d.projects.forEach(p => {
+        p.connections = Array.isArray(p.connections) ? p.connections : [];
+        p.connections.forEach(c => { c.purpose = c.purpose || ""; c.password = c.password || ""; c.link = c.link || ""; });
+        p.note = p.note || ""; p.pinned = !!p.pinned;
+      });
+      return d;
+    }
+
+    let authMode = "login"; // login | signup
+    let currentUser = null; // { email, token, password }
+    let state = emptyVault();
+    let prefs = loadJSON(PREF_KEY) || { theme: "light", sound: true, autoLockMin: 15 };
+    let activeTab = "dashboard";
+    let fTool = "all", fGmail = "all", fStatus = "all", query = "";
+    let dashCollapsed = { projects: false, gmails: true, tools: true };
+    let dashShowAll = { projects: false, gmails: false, tools: false };
+    let audioCtx = null;
+    let lockTimer = null;
+
+    const uid = p => p + "_" + Math.random().toString(36).slice(2, 9);
+    const esc = (s = "") => String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const urlOf = (u = "") => { const s = u.trim(); return !s ? "" : /^https?:\/\//i.test(s) ? s : "https://" + s; };
+
+    // Automatic silent save to Cloudflare D1 backend (or local encrypted vault in preview mode)
+    async function save() {
+      counts();
+      if (!currentUser) return;
+      try {
+        const blob = await encryptVault(state, currentUser.password);
+        if (API_BASE && currentUser.token) {
+          const res = await fetch(API_BASE + "/api/vault", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + currentUser.token },
+            body: JSON.stringify(blob)
+          });
+          if (!res.ok) toast("Sync failed — check connection");
+        } else {
+          localStorage.setItem("vault21_enc_u_" + currentUser.email, JSON.stringify(blob));
+        }
+      } catch {
+        toast("Save error");
+      }
+    }
+
+    function resetAutoLock() {
+      clearTimeout(lockTimer);
+      if (currentUser && prefs.autoLockMin > 0) {
+        lockTimer = setTimeout(() => signOut(true), prefs.autoLockMin * 60 * 1000);
+      }
+    }
+    ["click", "keydown", "pointermove"].forEach(ev => document.addEventListener(ev, resetAutoLock, { passive: true }));
+
+    function signOut(locked = false) {
+      currentUser = null;
+      state = emptyVault();
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById("authPass").value = "";
+      document.getElementById("authErr").textContent = locked ? "Vault locked due to inactivity." : "";
+      document.getElementById("appShell").classList.remove("open");
+      document.getElementById("authScreen").classList.add("open");
+    }
+
+    function applyPrefs() {
+      localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+      document.documentElement.setAttribute("data-theme", prefs.theme);
+      document.getElementById("themeBtn").textContent = prefs.theme === "light" ? "Dark Theme" : "Light Theme";
+      document.getElementById("soundBtn").textContent = prefs.sound ? "Sound: On" : "Sound: Off";
+    }
+
+    function sfx(ok = false) {
+      if (!prefs.sound) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        const t = audioCtx.currentTime;
+        o.type = ok ? "sine" : "triangle";
+        o.frequency.setValueAtTime(ok ? 590 : 420, t);
+        o.frequency.exponentialRampToValueAtTime(ok ? 760 : 290, t + 0.04);
+        g.gain.setValueAtTime(0.035, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+        o.start(t); o.stop(t + 0.05);
+      } catch {}
+    }
+
+    function toast(msg) {
+      const box = document.getElementById("toasts");
+      const el = document.createElement("div");
+      el.className = "toast"; el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 1900);
+    }
+
+    // Auth Mode Toggle
+    const tabLogin = document.getElementById("tabLogin");
+    const tabSignup = document.getElementById("tabSignup");
+    const authSubmit = document.getElementById("authSubmit");
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      tabLogin.classList.toggle("btn-primary", mode === "login");
+      tabSignup.classList.toggle("btn-primary", mode === "signup");
+      authSubmit.textContent = mode === "login" ? "Sign In" : "Create Account";
+      document.getElementById("authErr").textContent = "";
+    }
+    tabLogin.addEventListener("click", () => setAuthMode("login"));
+    tabSignup.addEventListener("click", () => setAuthMode("signup"));
+
+    // Auth Submit (Talks to Cloudflare D1 Worker automatically when API_BASE is configured)
+    document.getElementById("authForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const email = document.getElementById("authEmail").value.trim().toLowerCase();
+      const password = document.getElementById("authPass").value;
+      const err = document.getElementById("authErr");
+      err.textContent = authMode === "login" ? "Signing in..." : "Creating account...";
+      authSubmit.disabled = true;
+
+      try {
+        if (API_BASE) {
+          const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+          const res = await fetch(API_BASE + endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) { err.textContent = data.error || "Authentication failed."; authSubmit.disabled = false; return; }
+          currentUser = { email: data.email || email, token: data.token, password };
+
+          if (authMode === "login") {
+            const vr = await fetch(API_BASE + "/api/vault", { headers: { Authorization: "Bearer " + currentUser.token } });
+            const vd = await vr.json().catch(() => ({}));
+            state = vd.blob ? migrate(await decryptVault(vd.blob, password)) : emptyVault();
+          } else {
+            state = emptyVault();
+            await save();
+          }
+        } else {
+          // Offline preview fallback before deploying Worker
+          const users = loadJSON(USERS_KEY) || {};
+          if (authMode === "signup") {
+            if (users[email]) { err.textContent = "Account already exists."; authSubmit.disabled = false; return; }
+            const hashed = await hashPw(password);
+            users[email] = { ...hashed, fails: 0, lockedUntil: 0 };
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+            currentUser = { email, token: null, password };
+            state = starterVault();
+            await save();
+          } else {
+            const u = users[email];
+            if (!u) { err.textContent = "No account found. Use Create Account first."; authSubmit.disabled = false; return; }
+            if (u.lockedUntil > Date.now()) { err.textContent = "Locked for 15 minutes after 5 failed attempts."; authSubmit.disabled = false; return; }
+            const check = await hashPw(password, u.salt);
+            if (check.hash !== u.hash) {
+              u.fails = (u.fails || 0) + 1;
+              if (u.fails >= 5) u.lockedUntil = Date.now() + 15 * 60 * 1000;
+              users[email] = u;
+              localStorage.setItem(USERS_KEY, JSON.stringify(users));
+              err.textContent = u.fails >= 5 ? "Locked for 15 minutes." : `Wrong password (${5 - u.fails} left).`;
+              authSubmit.disabled = false;
+              return;
+            }
+            u.fails = 0; u.lockedUntil = 0;
+            users[email] = u;
+            localStorage.setItem(USERS_KEY, JSON.stringify(users));
+            currentUser = { email, token: null, password };
+            const enc = loadJSON("vault21_enc_u_" + email);
+            state = enc ? migrate(await decryptVault(enc, password)) : starterVault();
+          }
+        }
+
+        document.getElementById("authScreen").classList.remove("open");
+        document.getElementById("appShell").classList.add("open");
+        resetAutoLock();
+        sfx(true);
+        go("dashboard");
+      } catch {
+        err.textContent = "Could not connect. Please try again.";
+      } finally {
+        authSubmit.disabled = false;
+      }
+    });
+
+    document.getElementById("googleBtn").addEventListener("click", () => {
+      toast("Google Sign-In activates once GOOGLE_CLIENT_ID is set on the backend.");
+    });
+
+    // Protected Delete (Always requires account password!)
+    function protectedDelete(label, onConfirmed) {
+      openModal("Confirm Delete", `
+        <form id="pdForm">
+          <p class="muted" style="margin-top:0">Enter your password to delete <strong>${esc(label)}</strong>.</p>
+          <div class="field"><input type="password" id="pdPw" placeholder="Password" required /></div>
+          <div class="auth-err" id="pdErr"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button type="button" class="btn btn-sm" id="pdCancel">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </div>
+        </form>
+      `, b => {
+        b.querySelector("#pdCancel").addEventListener("click", closeModal);
+        b.querySelector("#pdForm").addEventListener("submit", e => {
+          e.preventDefault();
+          if (b.querySelector("#pdPw").value !== currentUser?.password) {
+            b.querySelector("#pdErr").textContent = "Incorrect password.";
+            return;
+          }
+          closeModal();
+          onConfirmed();
+        });
+      });
+    }
+
+    function counts() {
+      document.getElementById("cntP").textContent = state.projects.length;
+      document.getElementById("cntG").textContent = state.gmails.length;
+      document.getElementById("cntT").textContent = state.tools.length;
+    }
+
+    function go(tab) {
+      sfx();
+      activeTab = tab;
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.getElementById("pageTitle").textContent = ({ dashboard:"Dashboard", projects:"Projects", gmails:"Gmails", tools:"Platforms", account:"Account" })[tab] || "Vault21";
+      render();
+    }
+
+    // Modal
+    const backdrop = document.getElementById("backdrop");
+    function openModal(title, html, mount) {
+      sfx();
+      document.getElementById("modalTitle").textContent = title;
+      const body = document.getElementById("modalBody");
+      body.innerHTML = html;
+      backdrop.classList.add("open");
+      if (mount) mount(body);
+    }
+    const closeModal = () => backdrop.classList.remove("open");
+    document.getElementById("modalClose").addEventListener("click", closeModal);
+    backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+    function viewProjectModal(p, selectedConnId = null) {
+      const conns = p.connections || [];
+      let activeId = selectedConnId || (conns[0]?.id || null);
+      function paint() {
+        const c = conns.find(x => x.id === activeId);
+        const g = c ? state.gmails.find(x => x.id === c.gmailId) : null;
+        const pwVal = c ? (c.password || g?.password || "") : "";
+        const url = c ? urlOf(c.link) : "";
+        openModal(p.name, `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap">
+            <span class="status status-${p.status}">${p.status}</span>
+            <button class="btn btn-primary btn-sm" id="mpAddSvc">+ Add Service</button>
+          </div>
+          ${conns.length ? `
+            <div class="svc-buttons">
+              ${conns.map(item => {
+                const tool = state.tools.find(x => x.id === item.toolId);
+                return `<button class="btn btn-sm ${item.id === activeId ? "btn-primary" : ""}" data-cid="${item.id}">${esc(tool?.name || "Platform")}</button>`;
+              }).join("")}
+            </div>
+            ${c ? `
+              <div class="svc-detail-box">
+                <div class="kv-list">
+                  <div class="kv-item"><div class="kv-label">Used For</div><div class="kv-val">${esc(c.purpose || "—")}</div></div>
+                  <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
+                  <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
+                  <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
+                </div>
+              </div>
+            ` : ""}
+          ` : `<div class="svc-detail-box muted">No platforms added yet.</div>`}
+          ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong> ${esc(p.note)}</div>` : ""}
+        `, body => {
+          body.querySelector("#mpAddSvc").addEventListener("click", () => addServiceModal(p));
+          body.querySelectorAll("[data-cid]").forEach(b => b.addEventListener("click", () => { activeId = b.dataset.cid; paint(); }));
+          const pwT = body.querySelector("#pwToggle");
+          if (pwT) {
+            let shown = false;
+            pwT.addEventListener("click", () => { shown = !shown; body.querySelector("#pwText").textContent = shown ? pwVal : "••••••"; pwT.textContent = shown ? "Hide" : "Show"; sfx(); });
+          }
+        });
+      }
+      paint();
+    }
+
+    function viewGmailModal(g) {
+      const rows = [];
+      state.projects.forEach(p => (p.connections||[]).filter(c => c.gmailId === g.id).forEach(c => rows.push({ p, c, t: state.tools.find(x => x.id === c.toolId) })));
+      let shown = false;
+      openModal(g.email, `
+        <div class="svc-detail-box" style="margin-bottom:16px">
+          <div class="kv-list">
+            <div class="kv-item"><div class="kv-label">Label</div><div class="kv-val">${esc(g.label || "—")}</div></div>
+            <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="gmPw">${g.password ? "••••••" : "—"}</span>${g.password ? `<button class="btn btn-sm" id="gmPwBtn">Show</button>` : ""}</div></div>
+            ${g.note ? `<div class="kv-item"><div class="kv-label">Note</div><div class="kv-val">${esc(g.note)}</div></div>` : ""}
+          </div>
+        </div>
+        <div class="kv-label" style="margin-bottom:8px">Connected (${rows.length})</div>
+        ${rows.length ? `<div class="svc-buttons">${rows.map((r, i) => `<button class="btn btn-sm" data-openp="${i}">${esc(r.p.name)} · ${esc(r.t?.name || "")}</button>`).join("")}</div>` : `<div class="muted">Not linked yet.</div>`}
+      `, body => {
+        const b = body.querySelector("#gmPwBtn");
+        if (b) b.addEventListener("click", () => { shown = !shown; body.querySelector("#gmPw").textContent = shown ? g.password : "••••••"; b.textContent = shown ? "Hide" : "Show"; sfx(); });
+        body.querySelectorAll("[data-openp]").forEach(btn => btn.addEventListener("click", () => { const r = rows[Number(btn.dataset.openp)]; viewProjectModal(r.p, r.c.id); }));
+      });
+    }
+
+    function viewToolModal(t) {
+      const rows = [];
+      state.projects.forEach(p => (p.connections||[]).filter(c => c.toolId === t.id).forEach(c => rows.push({ p, c, g: state.gmails.find(x => x.id === c.gmailId) })));
+      openModal(t.name, `
+        ${rows.length ? `<div class="kv-list">${rows.map((r, i) => `
+          <div class="svc-detail-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div><div class="fw">${esc(r.p.name)} ${r.c.purpose ? `· <span class="muted">${esc(r.c.purpose)}</span>` : ""}</div><div class="mono muted">${esc(r.g?.email || "—")}</div></div>
+            <button class="btn btn-primary btn-sm" data-op="${i}">View</button>
+          </div>
+        `).join("")}</div>` : `<div class="muted">No projects using ${esc(t.name)} yet.</div>`}
+      `, body => {
+        body.querySelectorAll("[data-op]").forEach(btn => btn.addEventListener("click", () => { const r = rows[Number(btn.dataset.op)]; viewProjectModal(r.p, r.c.id); }));
+      });
+    }
+
+    function addServiceModal(p) {
+      if (!state.gmails.length || !state.tools.length) return toast("Add Gmail & Platform first");
+      openModal("Add Service", `
+        <form id="sf">
+          <div class="field"><label>Used For</label><input name="purpose" required placeholder="e.g. Hosting, Database, Source Code" /></div>
+          <div class="field"><label>Platform</label><select name="toolId">${state.tools.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select></div>
+          <div class="field"><label>Gmail</label><select name="gmailId">${state.gmails.map(g=>`<option value="${g.id}">${esc(g.email)}</option>`).join("")}</select></div>
+          <div class="field"><label>Link</label><input name="link" placeholder="https://..." /></div>
+          <div class="field"><label>Password (optional)</label><input name="password" type="password" /></div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        body.querySelector("#sf").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const nc = { id: uid("c"), purpose: fd.get("purpose").trim(), toolId: fd.get("toolId"), gmailId: fd.get("gmailId"), link: fd.get("link").trim(), password: fd.get("password") };
+          p.connections.push(nc);
+          await save(); sfx(true); render(); viewProjectModal(p, nc.id); toast("Saved");
+        });
+      });
+    }
+
+    function projectForm(p = null) {
+      if (!state.gmails.length || !state.tools.length) return toast("Add Gmail & Platform first");
+      const conns = p?.connections?.length ? JSON.parse(JSON.stringify(p.connections)) : [{ id: uid("c"), purpose: "", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link: "", password: "" }];
+      openModal(p ? "Edit Project" : "New Project", `
+        <form id="pf">
+          <div class="field"><label>Project Name</label><input name="name" required value="${esc(p?.name||"")}" /></div>
+          <div class="field"><label>Status</label><select name="status">${["Live","Paused","Archived"].map(s=>`<option ${(p?.status||"Live")===s?"selected":""}>${s}</option>`).join("")}</select></div>
+          <label class="check-row"><input type="checkbox" name="pinned" ${p?.pinned?"checked":""} /> Pin to Top 5</label>
+          <div class="field"><label>Platforms & Gmails</label><div id="cArea"></div><button type="button" class="btn btn-sm" id="addC">+ Add Row</button></div>
+          <div class="field"><label>Note</label><textarea name="note" rows="2">${esc(p?.note||"")}</textarea></div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        const area = body.querySelector("#cArea");
+        function draw() {
+          area.innerHTML = "";
+          conns.forEach((c, i) => {
+            const box = document.createElement("div");
+            box.className = "svc-editor";
+            box.innerHTML = `
+              <input placeholder="Used for" value="${esc(c.purpose)}" data-i="${i}" data-f="purpose"/>
+              <select data-i="${i}" data-f="toolId">${state.tools.map(t=>`<option value="${t.id}" ${c.toolId===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
+              <select data-i="${i}" data-f="gmailId">${state.gmails.map(g=>`<option value="${g.id}" ${c.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
+              <input placeholder="Link" value="${esc(c.link)}" data-i="${i}" data-f="link"/>
+              <input placeholder="Password (optional)" value="${esc(c.password)}" data-i="${i}" data-f="password"/>
+              <button type="button" class="btn btn-danger btn-sm" data-rm="${i}">Remove</button>
+            `;
+            area.appendChild(box);
+          });
+          area.querySelectorAll("input,select").forEach(el => el.addEventListener("input", () => conns[el.dataset.i][el.dataset.f] = el.value));
+          area.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => { conns.splice(Number(b.dataset.rm), 1); draw(); }));
+        }
+        draw();
+        body.querySelector("#addC").addEventListener("click", () => { conns.push({ id: uid("c"), purpose:"", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link:"", password:"" }); draw(); });
+        body.querySelector("#pf").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = {
+            id: p?.id || uid("p"), name: fd.get("name").trim(), status: fd.get("status"),
+            pinned: fd.get("pinned") === "on", note: fd.get("note").trim(),
+            connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim() }))
+          };
+          if (p) state.projects[state.projects.findIndex(x=>x.id===p.id)] = item;
+          else state.projects.unshift(item);
+          await save(); sfx(true); closeModal(); toast("Saved"); render();
+        });
+      });
+    }
+
+    function gmailForm(g = null) {
+      openModal(g ? "Edit Gmail" : "Add Gmail", `
+        <form id="gf">
+          <div class="field"><label>Gmail Address</label><input name="email" type="email" required value="${esc(g?.email||"")}" /></div>
+          <div class="field"><label>Label</label><input name="label" value="${esc(g?.label||"")}" /></div>
+          <div class="field"><label>Password</label><input name="password" type="password" id="gPw" value="${esc(g?.password||"")}" /></div>
+          <div style="margin:-6px 0 12px;text-align:right"><button type="button" class="btn btn-sm" id="tPw">Show</button></div>
+          <label class="check-row"><input type="checkbox" name="pinned" ${g?.pinned?"checked":""} /> Pin to Top 5</label>
+          <div class="field"><label>Note</label><textarea name="note" rows="2">${esc(g?.note||"")}</textarea></div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        const pw = body.querySelector("#gPw"), btn = body.querySelector("#tPw");
+        btn.addEventListener("click", () => { const s = pw.type === "password"; pw.type = s ? "text" : "password"; btn.textContent = s ? "Hide" : "Show"; });
+        body.querySelector("#gf").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = { id: g?.id || uid("g"), email: fd.get("email").trim(), label: fd.get("label").trim(), password: fd.get("password"), pinned: fd.get("pinned") === "on", note: fd.get("note").trim() };
+          if (g) state.gmails[state.gmails.findIndex(x=>x.id===g.id)] = item;
+          else state.gmails.push(item);
+          await save(); sfx(true); closeModal(); toast("Saved"); render();
+        });
+      });
+    }
+
+    function toolForm(t = null) {
+      openModal(t ? "Edit Platform" : "Add Platform", `
+        <form id="tf">
+          <div class="field"><label>Platform Name</label><input name="name" required value="${esc(t?.name||"")}" /></div>
+          <label class="check-row"><input type="checkbox" name="pinned" ${t?.pinned?"checked":""} /> Pin to Top 5</label>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        body.querySelector("#tf").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = { id: t?.id || uid("t"), name: fd.get("name").trim(), pinned: fd.get("pinned") === "on" };
+          if (t) state.tools[state.tools.findIndex(x=>x.id===t.id)] = item;
+          else state.tools.push(item);
+          await save(); sfx(true); closeModal(); toast("Saved"); render();
+        });
+      });
+    }
+
+    function quickAdd() {
+      openModal("Add New", `
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <button class="btn btn-primary" id="qP">Project</button>
+          <button class="btn" id="qG">Gmail</button>
+          <button class="btn" id="qT">Platform</button>
+        </div>
+      `, b => {
+        b.querySelector("#qP").addEventListener("click", () => projectForm());
+        b.querySelector("#qG").addEventListener("click", () => gmailForm());
+        b.querySelector("#qT").addEventListener("click", () => toolForm());
+      });
+    }
+
+    const sortPinned = arr => [...arr].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
+    function fillProjects(tb, list, allowDelete) {
+      tb.innerHTML = "";
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="5">No projects yet.</td></tr>`; return; }
+      list.forEach(p => {
+        const conns = p.connections || [];
+        const gCount = new Set(conns.map(c => c.gmailId)).size;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw">${esc(p.name)}${p.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td><button class="btn btn-primary btn-sm" data-view>View (${conns.length})</button></td>
+          <td class="muted">${gCount}</td>
+          <td><span class="status status-${p.status}">${p.status}</span></td>
+          <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
+        `;
+        tr.querySelector("[data-view]").addEventListener("click", () => viewProjectModal(p));
+        tr.querySelector("[data-ed]").addEventListener("click", () => projectForm(p));
+        if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(p.name, async () => {
+          state.projects = state.projects.filter(x=>x.id!==p.id); await save(); toast("Deleted"); render();
+        }));
+        tb.appendChild(tr);
+      });
+    }
+
+    function fillGmails(tb, list, allowDelete) {
+      tb.innerHTML = "";
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="4">No Gmails yet.</td></tr>`; return; }
+      list.forEach(g => {
+        const cnt = state.projects.reduce((s, p) => s + (p.connections||[]).filter(c => c.gmailId === g.id).length, 0);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw mono">${esc(g.email)}${g.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td class="muted">${esc(g.label || "—")}</td>
+          <td><button class="btn btn-primary btn-sm" data-view>View (${cnt})</button></td>
+          <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
+        `;
+        tr.querySelector("[data-view]").addEventListener("click", () => viewGmailModal(g));
+        tr.querySelector("[data-ed]").addEventListener("click", () => gmailForm(g));
+        if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(g.email, async () => {
+          state.gmails = state.gmails.filter(x=>x.id!==g.id);
+          state.projects.forEach(p => p.connections = (p.connections||[]).filter(c => c.gmailId !== g.id));
+          await save(); toast("Deleted"); render();
+        }));
+        tb.appendChild(tr);
+      });
+    }
+
+    function fillTools(tb, list, allowDelete) {
+      tb.innerHTML = "";
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="4">No platforms yet.</td></tr>`; return; }
+      list.forEach(t => {
+        const cs = state.projects.flatMap(p => (p.connections||[]).filter(c => c.toolId === t.id));
+        const pCnt = new Set(state.projects.filter(p => (p.connections||[]).some(c => c.toolId === t.id)).map(p=>p.id)).size;
+        const gCnt = new Set(cs.map(c => c.gmailId)).size;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw">${esc(t.name)}${t.pinned ? `<span class="pin-tag">TOP</span>` : ""}</td>
+          <td><button class="btn btn-primary btn-sm" data-view>View (${pCnt})</button></td>
+          <td class="muted">${gCnt}</td>
+          <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
+        `;
+        tr.querySelector("[data-view]").addEventListener("click", () => viewToolModal(t));
+        tr.querySelector("[data-ed]").addEventListener("click", () => toolForm(t));
+        if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(t.name, async () => {
+          state.tools = state.tools.filter(x=>x.id!==t.id);
+          state.projects.forEach(p => p.connections = (p.connections||[]).filter(c => c.toolId !== t.id));
+          await save(); toast("Deleted"); render();
+        }));
+        tb.appendChild(tr);
+      });
+    }
+
+    function render() {
+      counts();
+      const root = document.getElementById("viewRoot");
+      const q = query.toLowerCase().trim();
+
+      if (activeTab === "dashboard") {
+        const totalConns = state.projects.reduce((s, p) => s + (p.connections?.length || 0), 0);
+        const sP = sortPinned(state.projects), pSlice = dashShowAll.projects ? sP : sP.slice(0, 5);
+        const sG = sortPinned(state.gmails), gSlice = dashShowAll.gmails ? sG : sG.slice(0, 5);
+        const sT = sortPinned(state.tools), tSlice = dashShowAll.tools ? sT : sT.slice(0, 5);
+
+        root.innerHTML = `
+          <div class="stats">
+            <div class="stat" data-go="gmails"><div class="stat-lbl">Gmails</div><div class="stat-num">${state.gmails.length}</div></div>
+            <div class="stat" data-go="tools"><div class="stat-lbl">Platforms</div><div class="stat-num">${state.tools.length}</div></div>
+            <div class="stat" data-go="projects"><div class="stat-lbl">Projects</div><div class="stat-num">${state.projects.length}</div></div>
+            <div class="stat" data-go="projects"><div class="stat-lbl">Connections</div><div class="stat-num">${totalConns}</div></div>
+          </div>
+
+          <section class="dash-section ${dashCollapsed.projects ? "collapsed" : ""}">
+            <div class="dash-head" data-tog="projects">
+              <div class="dash-title">${dashCollapsed.projects ? "▸" : "▾"} Projects (${state.projects.length})</div>
+              <button class="btn btn-primary btn-sm" id="dp">+ Project</button>
+            </div>
+            <div class="dash-body">
+              <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Status</th><th class="right">Action</th></tr></thead><tbody id="tbDP"></tbody></table></div>
+              ${state.projects.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaP">${dashShowAll.projects ? "Show Top 5" : `View All (${state.projects.length})`}</button></div>` : ""}
+            </div>
+          </section>
+
+          <section class="dash-section ${dashCollapsed.gmails ? "collapsed" : ""}">
+            <div class="dash-head" data-tog="gmails">
+              <div class="dash-title">${dashCollapsed.gmails ? "▸" : "▾"} Gmails (${state.gmails.length})</div>
+              <button class="btn btn-primary btn-sm" id="dg">+ Gmail</button>
+            </div>
+            <div class="dash-body">
+              <div class="table-box"><table><thead><tr><th>Gmail</th><th>Label</th><th>Details</th><th class="right">Action</th></tr></thead><tbody id="tbDG"></tbody></table></div>
+              ${state.gmails.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaG">${dashShowAll.gmails ? "Show Top 5" : `View All (${state.gmails.length})`}</button></div>` : ""}
+            </div>
+          </section>
+
+          <section class="dash-section ${dashCollapsed.tools ? "collapsed" : ""}">
+            <div class="dash-head" data-tog="tools">
+              <div class="dash-title">${dashCollapsed.tools ? "▸" : "▾"} Platforms (${state.tools.length})</div>
+              <button class="btn btn-primary btn-sm" id="dt">+ Platform</button>
+            </div>
+            <div class="dash-body">
+              <div class="table-box"><table><thead><tr><th>Platform</th><th>Projects</th><th>Gmails</th><th class="right">Action</th></tr></thead><tbody id="tbDT"></tbody></table></div>
+              ${state.tools.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaT">${dashShowAll.tools ? "Show Top 5" : `View All (${state.tools.length})`}</button></div>` : ""}
+            </div>
+          </section>
+        `;
+        root.querySelectorAll(".stat").forEach(el => el.addEventListener("click", () => go(el.dataset.go)));
+        root.querySelectorAll("[data-tog]").forEach(h => h.addEventListener("click", e => { if (e.target.closest("button")) return; sfx(); dashCollapsed[h.dataset.tog] = !dashCollapsed[h.dataset.tog]; render(); }));
+        root.querySelector("#dp").addEventListener("click", () => projectForm());
+        root.querySelector("#dg").addEventListener("click", () => gmailForm());
+        root.querySelector("#dt").addEventListener("click", () => toolForm());
+        const vp = root.querySelector("#vaP"); if (vp) vp.addEventListener("click", () => { dashShowAll.projects = !dashShowAll.projects; render(); });
+        const vg = root.querySelector("#vaG"); if (vg) vg.addEventListener("click", () => { dashShowAll.gmails = !dashShowAll.gmails; render(); });
+        const vt = root.querySelector("#vaT"); if (vt) vt.addEventListener("click", () => { dashShowAll.tools = !dashShowAll.tools; render(); });
+
+        fillProjects(root.querySelector("#tbDP"), pSlice, false);
+        fillGmails(root.querySelector("#tbDG"), gSlice, false);
+        fillTools(root.querySelector("#tbDT"), tSlice, false);
+      }
+
+      if (activeTab === "projects") {
+        const list = sortPinned(state.projects.filter(p => {
+          const cs = p.connections || [];
+          if (fTool !== "all" && !cs.some(c => c.toolId === fTool)) return false;
+          if (fGmail !== "all" && !cs.some(c => c.gmailId === fGmail)) return false;
+          if (fStatus !== "all" && p.status !== fStatus) return false;
+          if (!q) return true;
+          return [p.name, p.note, p.status, ...cs.flatMap(c => [c.purpose, c.link, state.tools.find(t=>t.id===c.toolId)?.name, state.gmails.find(g=>g.id===c.gmailId)?.email])].join(" ").toLowerCase().includes(q);
+        }));
+        root.innerHTML = `
+          <div class="toolbar">
+            <div class="filters">
+              <select class="select" id="fT"><option value="all">All Platforms</option>${state.tools.map(t=>`<option value="${t.id}" ${fTool===t.id?"selected":""}>${esc(t.name)}</option>`).join("")}</select>
+              <select class="select" id="fG"><option value="all">All Gmails</option>${state.gmails.map(g=>`<option value="${g.id}" ${fGmail===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
+              <select class="select" id="fS"><option value="all">All Status</option>${["Live","Paused","Archived"].map(s=>`<option value="${s}" ${fStatus===s?"selected":""}>${s}</option>`).join("")}</select>
+            </div>
+            <button class="btn btn-primary btn-sm" id="addP">+ Project</button>
+          </div>
+          <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
+        `;
+        root.querySelector("#fT").addEventListener("change", e => { fTool = e.target.value; render(); });
+        root.querySelector("#fG").addEventListener("change", e => { fGmail = e.target.value; render(); });
+        root.querySelector("#fS").addEventListener("change", e => { fStatus = e.target.value; render(); });
+        root.querySelector("#addP").addEventListener("click", () => projectForm());
+        fillProjects(root.querySelector("#tbP"), list, true);
+      }
+
+      if (activeTab === "gmails") {
+        const list = sortPinned(state.gmails.filter(g => !q || `${g.email} ${g.label} ${g.note}`.toLowerCase().includes(q)));
+        root.innerHTML = `
+          <div class="toolbar"><h2 class="toolbar-title">Gmails</h2><button class="btn btn-primary btn-sm" id="addG">+ Gmail</button></div>
+          <div class="table-box"><table><thead><tr><th>Gmail</th><th>Label</th><th>Details</th><th class="right">Actions</th></tr></thead><tbody id="tbG"></tbody></table></div>
+        `;
+        root.querySelector("#addG").addEventListener("click", () => gmailForm());
+        fillGmails(root.querySelector("#tbG"), list, true);
+      }
+
+      if (activeTab === "tools") {
+        const list = sortPinned(state.tools.filter(t => !q || t.name.toLowerCase().includes(q)));
+        root.innerHTML = `
+          <div class="toolbar"><h2 class="toolbar-title">Platforms</h2><button class="btn btn-primary btn-sm" id="addT">+ Platform</button></div>
+          <div class="table-box"><table><thead><tr><th>Platform</th><th>Projects</th><th>Gmails</th><th class="right">Actions</th></tr></thead><tbody id="tbT"></tbody></table></div>
+        `;
+        root.querySelector("#addT").addEventListener("click", () => toolForm());
+        fillTools(root.querySelector("#tbT"), list, true);
+      }
+
+      if (activeTab === "account") {
+        root.innerHTML = `
+          <div class="table-box">
+            <table><tbody>
+              <tr><td class="fw">Signed In</td><td class="mono muted">${esc(currentUser?.email || "")}</td><td class="right"><button class="btn btn-danger btn-sm" id="outBtn">Sign Out</button></td></tr>
+              <tr><td class="fw">Auto-Lock</td><td class="muted">Lock after inactivity</td><td class="right"><select class="select" id="alSel">${[0,5,15,30].map(m=>`<option value="${m}" ${prefs.autoLockMin===m?"selected":""}>${m===0?"Off":m+" min"}</option>`).join("")}</select></td></tr>
+              <tr><td class="fw">Export Backup</td><td class="muted">Encrypted JSON file</td><td class="right"><button class="btn btn-primary btn-sm" id="exp">Download</button></td></tr>
+              <tr><td class="fw">Import Backup</td><td class="muted">Restore from JSON</td><td class="right"><button class="btn btn-sm" id="imp">Choose File</button></td></tr>
+            </tbody></table>
+          </div>
+        `;
+        root.querySelector("#outBtn").addEventListener("click", () => signOut(false));
+        root.querySelector("#alSel").addEventListener("change", e => { prefs.autoLockMin = Number(e.target.value); applyPrefs(); resetAutoLock(); toast("Updated"); });
+        root.querySelector("#exp").addEventListener("click", async () => {
+          const blob = new Blob([JSON.stringify({ encrypted: true, blob: await encryptVault(state, currentUser.password) }, null, 2)], { type: "application/json" });
+          const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+          a.download = `vault21-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+          sfx(true); toast("Exported");
+        });
+        root.querySelector("#imp").addEventListener("click", () => document.getElementById("importInput").click());
+      }
+    }
+
+    document.getElementById("importInput").addEventListener("change", e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = async () => {
+        try {
+          let parsed = JSON.parse(r.result);
+          if (parsed.encrypted && parsed.blob) parsed = await decryptVault(parsed.blob, currentUser.password);
+          state = migrate(parsed); await save(); sfx(true); toast("Restored"); go("dashboard");
+        } catch { toast("Invalid or wrong password"); }
+      };
+      r.readAsText(f); e.target.value = "";
+    });
+
+    document.getElementById("navList").addEventListener("click", e => { const b = e.target.closest(".nav-btn"); if (b) go(b.dataset.tab); });
+    document.getElementById("brandBtn").addEventListener("click", () => go("dashboard"));
+    document.getElementById("addBtn").addEventListener("click", quickAdd);
+    document.getElementById("lockBtn").addEventListener("click", () => signOut(true));
+    document.getElementById("themeBtn").addEventListener("click", () => { prefs.theme = prefs.theme === "light" ? "dark" : "light"; applyPrefs(); sfx(); });
+    document.getElementById("soundBtn").addEventListener("click", () => { prefs.sound = !prefs.sound; applyPrefs(); if (prefs.sound) sfx(true); });
+    document.getElementById("searchInput").addEventListener("input", e => {
+      query = e.target.value;
+      if (activeTab === "dashboard" && query.trim()) go("projects");
+      else render();
+    });
+
+    applyPrefs();
+  </script>
+</body>
+</html>

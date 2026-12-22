@@ -1,0 +1,9 @@
+{
+  "appId": "com.vault21.manager",
+  "appName": "Vault21",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
