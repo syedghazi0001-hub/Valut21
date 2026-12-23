@@ -398,6 +398,13 @@
     }
     .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
 
+    .ai-check-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-alt); margin-bottom: 8px; }
+    .ai-check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .ai-check-head input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--blue); cursor: pointer; }
+    .ai-check-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .ai-check-fields input, .ai-check-fields select { width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 12px; font-family: var(--font-sans); }
+    .ai-check-fields .full { grid-column: 1 / -1; }
+    .modal-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .svc-select-wrap { margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
     .svc-select-wrap label { font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
     .svc-select { flex: 1; width: 100%; padding: 9px 12px; border-radius: 9px; border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text); font-family: var(--font-sans); font-size: 14px; font-weight: 600; box-shadow: 0 2px 0 var(--border); cursor: pointer; outline: none; }
@@ -517,6 +524,7 @@
         <button class="nav-btn" data-tab="projects"><span>Projects</span><span class="nav-count" id="cntP">0</span></button>
         <button class="nav-btn" data-tab="gmails"><span>Gmails</span><span class="nav-count" id="cntG">0</span></button>
         <button class="nav-btn" data-tab="tools"><span>Platforms</span><span class="nav-count" id="cntT">0</span></button>
+        <button class="nav-btn" data-tab="ais"><span>AI</span><span class="nav-count" id="cntA">0</span></button>
         <button class="nav-btn" data-tab="account"><span>Account</span></button>
       </nav>
 
@@ -561,14 +569,27 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
-    const APP_VERSION = "2.1.0";
+    const APP_VERSION = "2.2.0";
     const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
     const PREF_KEY = "vault21_prefs_v7";
     const PBKDF2_ITER = 600000;
 
-    const emptyVault = () => ({ gmails: [], tools: [], projects: [] });
+    const AI_DEVICES = ["Web", "Desktop", "Mobile", "Web + Mobile", "Web + Desktop", "Web + Desktop + Mobile", "All"];
+    const defaultAiTools = () => ([
+      { id: "ai_gemini", name: "Gemini", device: "Web + Mobile", link: "https://gemini.google.com", note: "", pinned: true },
+      { id: "ai_arena", name: "Arena AI", device: "Web", link: "https://lmarena.ai", note: "", pinned: true },
+      { id: "ai_claude", name: "Claude AI", device: "Web + Desktop", link: "https://claude.ai", note: "", pinned: true },
+      { id: "ai_chatgpt", name: "ChatGPT", device: "Web + Desktop + Mobile", link: "https://chatgpt.com", note: "", pinned: true },
+      { id: "ai_deepseek", name: "DeepSeek", device: "Web + Mobile", link: "https://chat.deepseek.com", note: "", pinned: true },
+      { id: "ai_qwen", name: "Qwen", device: "Web", link: "https://chat.qwen.ai", note: "", pinned: true },
+      { id: "ai_perplexity", name: "Perplexity", device: "Web + Mobile", link: "https://www.perplexity.ai", note: "", pinned: false },
+      { id: "ai_grok", name: "Grok", device: "Web + Mobile", link: "https://grok.com", note: "", pinned: false },
+      { id: "ai_cursor", name: "Cursor", device: "Desktop", link: "https://cursor.com", note: "", pinned: false },
+      { id: "ai_copilot", name: "GitHub Copilot", device: "Desktop", link: "https://github.com/features/copilot", note: "", pinned: false }
+    ]);
+    const emptyVault = () => ({ gmails: [], tools: [], ais: defaultAiTools(), projects: [] });
     const starterVault = () => ({
       gmails: [
         { id: "g1", email: "dev.alpha@gmail.com", label: "Main Dev", password: "demo-alpha-pass", note: "Primary GitHub & Cloudflare", pinned: true },
@@ -635,10 +656,14 @@
       if (!d || !Array.isArray(d.gmails) || !Array.isArray(d.tools) || !Array.isArray(d.projects)) return emptyVault();
       d.gmails.forEach(g => { g.password = g.password || ""; g.note = g.note || ""; g.pinned = !!g.pinned; });
       d.tools.forEach(t => { t.pinned = !!t.pinned; });
+      if (!Array.isArray(d.ais) || !d.ais.length) d.ais = defaultAiTools();
+      d.ais.forEach(a => { a.device = a.device || "Web"; a.link = a.link || ""; a.note = a.note || ""; a.pinned = !!a.pinned; });
       d.projects.forEach(p => {
         p.connections = Array.isArray(p.connections) ? p.connections : [];
-        p.connections.forEach(c => { c.purpose = c.purpose || ""; c.password = c.password || ""; c.link = c.link || ""; });
-        p.note = p.note || ""; p.liveUrl = p.liveUrl || ""; p.pinned = !!p.pinned; (p.connections || []).forEach(c => { c.note = c.note || ""; });
+        p.connections.forEach(c => { c.purpose = c.purpose || ""; c.password = c.password || ""; c.link = c.link || ""; c.note = c.note || ""; });
+        p.aiLinks = Array.isArray(p.aiLinks) ? p.aiLinks : [];
+        p.aiLinks.forEach(al => { al.usedFor = al.usedFor || ""; al.device = al.device || "Web"; al.link = al.link || ""; al.note = al.note || ""; });
+        p.note = p.note || ""; p.liveUrl = p.liveUrl || ""; p.pinned = !!p.pinned;
       });
       return d;
     }
@@ -649,8 +674,8 @@
     let prefs = loadJSON(PREF_KEY) || { theme: "light", sound: true, autoLockMin: 0 };
     let activeTab = "dashboard";
     let fTool = "all", fGmail = "all", fStatus = "all", query = "";
-    let dashCollapsed = { projects: false, gmails: true, tools: true };
-    let dashShowAll = { projects: false, gmails: false, tools: false };
+    let dashCollapsed = { projects: false, gmails: true, tools: true, ais: true };
+    let dashShowAll = { projects: false, gmails: false, tools: false, ais: false };
     let audioCtx = null;
     let lockTimer = null;
 
@@ -855,13 +880,14 @@
       document.getElementById("cntP").textContent = state.projects.length;
       document.getElementById("cntG").textContent = state.gmails.length;
       document.getElementById("cntT").textContent = state.tools.length;
+      const ca = document.getElementById("cntA"); if (ca) ca.textContent = (state.ais || []).length;
     }
 
     function go(tab) {
       sfx();
       activeTab = tab;
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      document.getElementById("pageTitle").textContent = ({ dashboard:"Dashboard", projects:"Projects", gmails:"Gmails", tools:"Platforms", account:"Account" })[tab] || "Vault21";
+      document.getElementById("pageTitle").textContent = ({ dashboard:"Dashboard", projects:"Projects", gmails:"Gmails", tools:"Platforms", ais:"AI Tools", account:"Account" })[tab] || "Vault21";
       render();
     }
 
@@ -880,10 +906,14 @@
     backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
-    function viewProjectModal(p, selectedConnId = null) {
+    function viewProjectModal(p, selectedConnId = null, initialMode = "platforms") {
       const conns = p.connections || [];
+      const aiLinks = p.aiLinks || [];
+      let mode = initialMode;
       let activeId = selectedConnId || (conns[0]?.id || null);
+      let activeAiId = aiLinks[0]?.id || null;
       const liveHref = urlOf(p.liveUrl);
+
       function paint() {
         const c = conns.find(x => x.id === activeId);
         const t = c ? state.tools.find(x => x.id === c.toolId) : null;
@@ -891,6 +921,62 @@
         const pwVal = c ? (c.password || g?.password || "") : "";
         const noteVal = c ? (c.note || "").trim() : "";
         const url = c ? urlOf(c.link) : "";
+
+        const al = aiLinks.find(x => x.id === activeAiId);
+        const aiObj = al ? (state.ais || []).find(x => x.id === al.aiId) : null;
+        const aiGmail = al && al.gmailId ? state.gmails.find(x => x.id === al.gmailId) : null;
+        const aiUrl = al ? urlOf(al.link || aiObj?.link || "") : "";
+        const aiNoteVal = al ? (al.note || "").trim() : "";
+
+        const platformsHtml = conns.length ? `
+          <div class="svc-select-wrap">
+            <label for="mpSvcSelect">Used For</label>
+            <select id="mpSvcSelect" class="svc-select">
+              ${conns.map(item => {
+                const tool = state.tools.find(x => x.id === item.toolId);
+                const label = (item.purpose && item.purpose.trim()) ? item.purpose.trim() : (tool?.name || "Service");
+                return `<option value="${item.id}" ${item.id === activeId ? "selected" : ""}>${esc(label)}</option>`;
+              }).join("")}
+            </select>
+          </div>
+          ${c ? `
+            <div class="svc-detail-box">
+              <div class="kv-list">
+                <div class="kv-item"><div class="kv-label">Platform</div><div class="kv-val fw">${esc(t?.name || "—")}</div></div>
+                <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
+                <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
+                <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
+                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${noteVal ? `<button class="btn btn-sm" id="noteToggle">Show Note</button><div id="noteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(noteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
+              </div>
+            </div>
+          ` : ""}
+        ` : `<div class="svc-detail-box muted">No platforms added yet.</div>`;
+
+        const aiHtml = aiLinks.length ? `
+          <div class="svc-select-wrap">
+            <label for="mpAiSelect">AI / Task</label>
+            <select id="mpAiSelect" class="svc-select">
+              ${aiLinks.map(item => {
+                const a = (state.ais || []).find(x => x.id === item.aiId);
+                const lbl = (item.usedFor && item.usedFor.trim()) ? `${item.usedFor.trim()} (${a?.name || "AI"})` : (a?.name || "AI");
+                return `<option value="${item.id}" ${item.id === activeAiId ? "selected" : ""}>${esc(lbl)}</option>`;
+              }).join("")}
+            </select>
+          </div>
+          ${al ? `
+            <div class="svc-detail-box">
+              <div class="kv-list">
+                <div class="kv-item"><div class="kv-label">AI Tool</div><div class="kv-val fw">${esc(aiObj?.name || "—")}</div></div>
+                <div class="kv-item"><div class="kv-label">Used For</div><div class="kv-val">${esc(al.usedFor || "—")}</div></div>
+                <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(aiGmail?.email || "—")}</div></div>
+                <div class="kv-item"><div class="kv-label">Device</div><div class="kv-val">${esc(al.device || aiObj?.device || "Web")}</div></div>
+                <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${aiUrl ? `<a class="link-a" href="${esc(aiUrl)}" target="_blank" rel="noopener">${esc(al.link || aiObj?.link || aiUrl)}</a>` : "—"}</div></div>
+                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${aiNoteVal ? `<button class="btn btn-sm" id="aiNoteToggle">Show Note</button><div id="aiNoteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(aiNoteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
+              </div>
+            </div>
+          ` : ""}
+        ` : `<div class="svc-detail-box muted">No AI tools selected yet. Click Edit to tick AI tools.</div>`;
+
         openModal(p.name, `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -899,34 +985,22 @@
             </div>
             <button class="btn btn-primary btn-sm" id="mpAddSvc">+ Add Service</button>
           </div>
-          ${conns.length ? `
-            <div class="svc-select-wrap">
-              <label for="mpSvcSelect">Used For</label>
-              <select id="mpSvcSelect" class="svc-select">
-                ${conns.map(item => {
-                  const tool = state.tools.find(x => x.id === item.toolId);
-                  const label = (item.purpose && item.purpose.trim()) ? item.purpose.trim() : (tool?.name || "Service");
-                  return `<option value="${item.id}" ${item.id === activeId ? "selected" : ""}>${esc(label)}</option>`;
-                }).join("")}
-              </select>
-            </div>
-            ${c ? `
-              <div class="svc-detail-box">
-                <div class="kv-list">
-                  <div class="kv-item"><div class="kv-label">Platform</div><div class="kv-val fw">${esc(t?.name || "—")}</div></div>
-                  <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
-                  <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
-                  <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
-                  <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${noteVal ? `<button class="btn btn-sm" id="noteToggle">Show Note</button><div id="noteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(noteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
-                </div>
-              </div>
-            ` : ""}
-          ` : `<div class="svc-detail-box muted">No platforms added yet.</div>`}
+          <div class="modal-tabs">
+            <button class="btn btn-sm ${mode === "platforms" ? "btn-primary" : ""}" id="tabModP">Platforms (${conns.length})</button>
+            <button class="btn btn-sm ${mode === "ais" ? "btn-primary" : ""}" id="tabModA">AI Tools (${aiLinks.length})</button>
+          </div>
+          ${mode === "platforms" ? platformsHtml : aiHtml}
           ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Project Note:</strong> ${esc(p.note)}</div>` : ""}
         `, body => {
           body.querySelector("#mpAddSvc").addEventListener("click", () => addServiceModal(p));
+          body.querySelector("#tabModP").addEventListener("click", () => { mode = "platforms"; sfx(); paint(); });
+          body.querySelector("#tabModA").addEventListener("click", () => { mode = "ais"; sfx(); paint(); });
+
           const sel = body.querySelector("#mpSvcSelect");
           if (sel) sel.addEventListener("change", () => { activeId = sel.value; sfx(); paint(); });
+          const asel = body.querySelector("#mpAiSelect");
+          if (asel) asel.addEventListener("change", () => { activeAiId = asel.value; sfx(); paint(); });
+
           const pwT = body.querySelector("#pwToggle");
           if (pwT) {
             let shown = false;
@@ -939,6 +1013,16 @@
               nShown = !nShown;
               body.querySelector("#noteText").style.display = nShown ? "block" : "none";
               nT.textContent = nShown ? "Hide Note" : "Show Note";
+              sfx();
+            });
+          }
+          const anT = body.querySelector("#aiNoteToggle");
+          if (anT) {
+            let anShown = false;
+            anT.addEventListener("click", () => {
+              anShown = !anShown;
+              body.querySelector("#aiNoteText").style.display = anShown ? "block" : "none";
+              anT.textContent = anShown ? "Hide Note" : "Show Note";
               sfx();
             });
           }
@@ -1009,6 +1093,8 @@
     function projectForm(p = null) {
       if (!state.gmails.length || !state.tools.length) return toast("Add Gmail & Platform first");
       const conns = p?.connections?.length ? JSON.parse(JSON.stringify(p.connections)) : [{ id: uid("c"), purpose: "", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link: "", password: "" }];
+      const aiMap = {};
+      (p?.aiLinks || []).forEach(al => { aiMap[al.aiId] = { ...al }; });
       openModal(p ? "Edit Project" : "New Project", `
         <form id="pf">
           <div class="field"><label>Project Name</label><input name="name" required value="${esc(p?.name||"")}" /></div>
@@ -1016,6 +1102,7 @@
           <div class="field"><label>Status</label><select name="status">${["Live","Paused","Archived"].map(s=>`<option ${(p?.status||"Live")===s?"selected":""}>${s}</option>`).join("")}</select></div>
           <label class="check-row"><input type="checkbox" name="pinned" ${p?.pinned?"checked":""} /> Pin to Top 5</label>
           <div class="field"><label>Platforms & Gmails</label><div id="cArea"></div><button type="button" class="btn btn-sm" id="addC">+ Add Row</button></div>
+          <div class="field"><label>AI Tools Used (tick to add)</label><div id="aiCheckArea"></div></div>
           <div class="field"><label>Note</label><textarea name="note" rows="2">${esc(p?.note||"")}</textarea></div>
           <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
         </form>
@@ -1042,13 +1129,57 @@
         }
         draw();
         body.querySelector("#addC").addEventListener("click", () => { conns.push({ id: uid("c"), purpose:"", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link:"", password:"", note:"" }); draw(); });
+
+        const aiArea = body.querySelector("#aiCheckArea");
+        function drawAiChecks() {
+          aiArea.innerHTML = "";
+          const allAis = sortPinned(state.ais || []);
+          if (!allAis.length) { aiArea.innerHTML = `<div class="muted">No AI tools added yet.</div>`; return; }
+          allAis.forEach(a => {
+            const active = aiMap[a.id];
+            const box = document.createElement("div");
+            box.className = "ai-check-item";
+            box.innerHTML = `
+              <label class="ai-check-head">
+                <span style="display:flex;align-items:center;gap:8px">
+                  <input type="checkbox" data-aichk="${a.id}" ${active ? "checked" : ""} />
+                  <span>${esc(a.name)}</span>
+                </span>
+                <span class="muted" style="font-size:11px">${esc(active?.device || a.device || "Web")}</span>
+              </label>
+              ${active ? `
+                <div class="ai-check-fields">
+                  <input placeholder="Used for (e.g. Coding, Research)" value="${esc(active.usedFor||"")}" data-aiid="${a.id}" data-aif="usedFor" />
+                  <select data-aiid="${a.id}" data-aif="device">${AI_DEVICES.map(d => `<option ${(active.device||a.device||"Web")===d?"selected":""}>${d}</option>`).join("")}</select>
+                  <select data-aiid="${a.id}" data-aif="gmailId"><option value="">— Gmail (optional) —</option>${state.gmails.map(g => `<option value="${g.id}" ${active.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
+                  <input placeholder="Link (optional)" value="${esc(active.link||"")}" data-aiid="${a.id}" data-aif="link" />
+                  <input class="full" placeholder="Custom note (optional)" value="${esc(active.note||"")}" data-aiid="${a.id}" data-aif="note" />
+                </div>
+              ` : ""}
+            `;
+            aiArea.appendChild(box);
+          });
+          aiArea.querySelectorAll("[data-aichk]").forEach(chk => chk.addEventListener("change", () => {
+            const id = chk.dataset.aichk;
+            const aObj = (state.ais || []).find(x => x.id === id);
+            if (chk.checked) aiMap[id] = { id: uid("al"), aiId: id, usedFor: "", gmailId: "", device: aObj?.device || "Web", link: aObj?.link || "", note: "" };
+            else delete aiMap[id];
+            sfx(); drawAiChecks();
+          }));
+          aiArea.querySelectorAll("[data-aiid]").forEach(el => el.addEventListener("input", () => {
+            const entry = aiMap[el.dataset.aiid];
+            if (entry) entry[el.dataset.aif] = el.value;
+          }));
+        }
+        drawAiChecks();
         body.querySelector("#pf").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const item = {
             id: p?.id || uid("p"), name: fd.get("name").trim(), liveUrl: (fd.get("liveUrl") || "").trim(), status: fd.get("status"),
             pinned: fd.get("pinned") === "on", note: fd.get("note").trim(),
-            connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim(), note: (c.note || "").trim() }))
+            connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim(), note: (c.note || "").trim() })),
+            aiLinks: Object.values(aiMap).map(al => ({ ...al, usedFor: (al.usedFor||"").trim(), link: (al.link||"").trim(), note: (al.note||"").trim() }))
           };
           if (p) state.projects[state.projects.findIndex(x=>x.id===p.id)] = item;
           else state.projects.unshift(item);
@@ -1101,17 +1232,70 @@
       });
     }
 
+    function aiForm(a = null) {
+      openModal(a ? "Edit AI Tool" : "Add AI Tool", `
+        <form id="af">
+          <div class="field"><label>AI Name</label><input name="name" required value="${esc(a?.name||"")}" placeholder="e.g. Gemini, Claude AI, Arena AI" /></div>
+          <div class="field"><label>Device / Platform</label><select name="device">${AI_DEVICES.map(d => `<option ${(a?.device||"Web")===d?"selected":""}>${d}</option>`).join("")}</select></div>
+          <div class="field"><label>Website / Link (optional)</label><input name="link" value="${esc(a?.link||"")}" placeholder="https://..." /></div>
+          <div class="field"><label>Note (optional)</label><textarea name="note" rows="2">${esc(a?.note||"")}</textarea></div>
+          <label class="check-row"><input type="checkbox" name="pinned" ${a?.pinned?"checked":""} /> Pin to Top 5</label>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        body.querySelector("#af").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = { id: a?.id || uid("ai"), name: fd.get("name").trim(), device: fd.get("device"), link: (fd.get("link")||"").trim(), note: (fd.get("note")||"").trim(), pinned: fd.get("pinned") === "on" };
+          state.ais = state.ais || [];
+          if (a) state.ais[state.ais.findIndex(x=>x.id===a.id)] = item;
+          else state.ais.push(item);
+          await save(); sfx(true); closeModal(); toast("Saved"); render();
+        });
+      });
+    }
+
+    function viewAiModal(a) {
+      const rows = [];
+      state.projects.forEach(p => (p.aiLinks||[]).forEach(al => {
+        if (al.aiId === a.id) rows.push({ p, al, g: state.gmails.find(x => x.id === al.gmailId) });
+      }));
+      openModal(a.name, `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+          <span class="muted" style="font-size:13px">${esc(a.device || "Web")}</span>
+          ${a.link ? `<a class="btn btn-sm" href="${esc(urlOf(a.link))}" target="_blank" rel="noopener" style="text-decoration:none">Open ${esc(a.name)}</a>` : ""}
+        </div>
+        ${rows.length ? `<div class="kv-list">${rows.map((r, i) => `
+          <div class="svc-detail-box" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <div>
+              <div class="fw">${esc(r.p.name)} ${r.al.usedFor ? `· <span class="muted">${esc(r.al.usedFor)}</span>` : ""}</div>
+              <div class="mono muted" style="font-size:12px">${esc(r.g?.email || r.al.device || a.device || "Web")}</div>
+            </div>
+            <button class="btn btn-primary btn-sm" data-oap="${i}">View</button>
+          </div>
+        `).join("")}</div>` : `<div class="muted">No projects using ${esc(a.name)} yet.</div>`}
+        ${a.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong> ${esc(a.note)}</div>` : ""}
+      `, body => {
+        body.querySelectorAll("[data-oap]").forEach(btn => btn.addEventListener("click", () => {
+          const r = rows[Number(btn.dataset.oap)];
+          viewProjectModal(r.p, null, "ais");
+        }));
+      });
+    }
+
     function quickAdd() {
       openModal("Add New", `
         <div style="display:flex;flex-direction:column;gap:10px">
           <button class="btn btn-primary" id="qP">Project</button>
           <button class="btn" id="qG">Gmail</button>
           <button class="btn" id="qT">Platform</button>
+          <button class="btn" id="qA">AI Tool</button>
         </div>
       `, b => {
         b.querySelector("#qP").addEventListener("click", () => projectForm());
         b.querySelector("#qG").addEventListener("click", () => gmailForm());
         b.querySelector("#qT").addEventListener("click", () => toolForm());
+        b.querySelector("#qA").addEventListener("click", () => aiForm());
       });
     }
 
@@ -1119,21 +1303,24 @@
 
     function fillProjects(tb, list, allowDelete) {
       tb.innerHTML = "";
-      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="6">No projects yet.</td></tr>`; return; }
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="7">No projects yet.</td></tr>`; return; }
       list.forEach(p => {
         const conns = p.connections || [];
+        const aiLinks = p.aiLinks || [];
         const gCount = new Set(conns.map(c => c.gmailId)).size;
         const liveHref = urlOf(p.liveUrl);
         const tr = document.createElement("tr");
         tr.innerHTML = `
           <td class="fw">${esc(p.name)}</td>
           <td><button class="btn btn-primary btn-sm" data-view>View (${conns.length})</button></td>
+          <td><button class="btn btn-sm" data-view-ai>AI (${aiLinks.length})</button></td>
           <td class="muted">${gCount}</td>
           <td>${liveHref ? `<a class="btn btn-sm" href="${esc(liveHref)}" target="_blank" rel="noopener" style="text-decoration:none">Open</a>` : `<span class="muted">—</span>`}</td>
           <td><span class="status status-${p.status}">${p.status}</span></td>
           <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
         `;
-        tr.querySelector("[data-view]").addEventListener("click", () => viewProjectModal(p));
+        tr.querySelector("[data-view]").addEventListener("click", () => viewProjectModal(p, null, "platforms"));
+        tr.querySelector("[data-view-ai]").addEventListener("click", () => viewProjectModal(p, null, "ais"));
         tr.querySelector("[data-ed]").addEventListener("click", () => projectForm(p));
         if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(p.name, async () => {
           state.projects = state.projects.filter(x=>x.id!==p.id); await save(); toast("Deleted"); render();
@@ -1190,6 +1377,32 @@
       });
     }
 
+    function fillAis(tb, list, allowDelete) {
+      tb.innerHTML = "";
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="5">No AI tools yet.</td></tr>`; return; }
+      list.forEach(a => {
+        const rows = state.projects.flatMap(p => (p.aiLinks||[]).filter(al => al.aiId === a.id));
+        const pCnt = new Set(state.projects.filter(p => (p.aiLinks||[]).some(al => al.aiId === a.id)).map(p => p.id)).size;
+        const gCnt = new Set(rows.map(r => r.gmailId).filter(Boolean)).size;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw">${esc(a.name)}</td>
+          <td class="muted">${esc(a.device || "Web")}</td>
+          <td><button class="btn btn-primary btn-sm" data-view>View (${pCnt})</button></td>
+          <td class="muted">${gCnt}</td>
+          <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
+        `;
+        tr.querySelector("[data-view]").addEventListener("click", () => viewAiModal(a));
+        tr.querySelector("[data-ed]").addEventListener("click", () => aiForm(a));
+        if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(a.name, async () => {
+          state.ais = (state.ais||[]).filter(x => x.id !== a.id);
+          state.projects.forEach(p => p.aiLinks = (p.aiLinks||[]).filter(al => al.aiId !== a.id));
+          await save(); toast("Deleted"); render();
+        }));
+        tb.appendChild(tr);
+      });
+    }
+
     function render() {
       counts();
       const root = document.getElementById("viewRoot");
@@ -1200,13 +1413,14 @@
         const sP = sortPinned(state.projects), pSlice = dashShowAll.projects ? sP : sP.slice(0, 5);
         const sG = sortPinned(state.gmails), gSlice = dashShowAll.gmails ? sG : sG.slice(0, 5);
         const sT = sortPinned(state.tools), tSlice = dashShowAll.tools ? sT : sT.slice(0, 5);
+        const allAis = state.ais || [], sA = sortPinned(allAis), aSlice = dashShowAll.ais ? sA : sA.slice(0, 5);
 
         root.innerHTML = `
           <div class="stats">
             <div class="stat" data-go="gmails"><div class="stat-lbl">Gmails</div><div class="stat-num">${state.gmails.length}</div></div>
             <div class="stat" data-go="tools"><div class="stat-lbl">Platforms</div><div class="stat-num">${state.tools.length}</div></div>
             <div class="stat" data-go="projects"><div class="stat-lbl">Projects</div><div class="stat-num">${state.projects.length}</div></div>
-            <div class="stat" data-go="projects"><div class="stat-lbl">Connections</div><div class="stat-num">${totalConns}</div></div>
+            <div class="stat" data-go="ais"><div class="stat-lbl">AI Tools</div><div class="stat-num">${allAis.length}</div></div>
           </div>
 
           <section class="dash-section ${dashCollapsed.projects ? "collapsed" : ""}">
@@ -1215,7 +1429,7 @@
               <button class="btn btn-primary btn-sm" id="dp">+ Project</button>
             </div>
             <div class="dash-body">
-              <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Action</th></tr></thead><tbody id="tbDP"></tbody></table></div>
+              <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>AI</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Action</th></tr></thead><tbody id="tbDP"></tbody></table></div>
               ${state.projects.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaP">${dashShowAll.projects ? "Show Top 5" : `View All (${state.projects.length})`}</button></div>` : ""}
             </div>
           </section>
@@ -1241,19 +1455,32 @@
               ${state.tools.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaT">${dashShowAll.tools ? "Show Top 5" : `View All (${state.tools.length})`}</button></div>` : ""}
             </div>
           </section>
+          <section class="dash-section ${dashCollapsed.ais ? "collapsed" : ""}">
+            <div class="dash-head" data-tog="ais">
+              <div class="dash-title">${dashCollapsed.ais ? "▸" : "▾"} AI Tools (${allAis.length})</div>
+              <button class="btn btn-primary btn-sm" id="da">+ AI</button>
+            </div>
+            <div class="dash-body">
+              <div class="table-box"><table><thead><tr><th>AI Tool</th><th>Device</th><th>Projects</th><th>Gmails</th><th class="right">Action</th></tr></thead><tbody id="tbDA"></tbody></table></div>
+              ${allAis.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaA">${dashShowAll.ais ? "Show Top 5" : `View All (${allAis.length})`}</button></div>` : ""}
+            </div>
+          </section>
         `;
         root.querySelectorAll(".stat").forEach(el => el.addEventListener("click", () => go(el.dataset.go)));
         root.querySelectorAll("[data-tog]").forEach(h => h.addEventListener("click", e => { if (e.target.closest("button")) return; sfx(); dashCollapsed[h.dataset.tog] = !dashCollapsed[h.dataset.tog]; render(); }));
         root.querySelector("#dp").addEventListener("click", () => projectForm());
         root.querySelector("#dg").addEventListener("click", () => gmailForm());
         root.querySelector("#dt").addEventListener("click", () => toolForm());
+        root.querySelector("#da").addEventListener("click", () => aiForm());
         const vp = root.querySelector("#vaP"); if (vp) vp.addEventListener("click", () => { dashShowAll.projects = !dashShowAll.projects; render(); });
         const vg = root.querySelector("#vaG"); if (vg) vg.addEventListener("click", () => { dashShowAll.gmails = !dashShowAll.gmails; render(); });
         const vt = root.querySelector("#vaT"); if (vt) vt.addEventListener("click", () => { dashShowAll.tools = !dashShowAll.tools; render(); });
+        const va = root.querySelector("#vaA"); if (va) va.addEventListener("click", () => { dashShowAll.ais = !dashShowAll.ais; render(); });
 
         fillProjects(root.querySelector("#tbDP"), pSlice, false);
         fillGmails(root.querySelector("#tbDG"), gSlice, false);
         fillTools(root.querySelector("#tbDT"), tSlice, false);
+        fillAis(root.querySelector("#tbDA"), aSlice, false);
       }
 
       if (activeTab === "projects") {
@@ -1274,7 +1501,7 @@
             </div>
             <button class="btn btn-primary btn-sm" id="addP">+ Project</button>
           </div>
-          <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
+          <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>AI</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
         `;
         root.querySelector("#fT").addEventListener("change", e => { fTool = e.target.value; render(); });
         root.querySelector("#fG").addEventListener("change", e => { fGmail = e.target.value; render(); });
@@ -1301,6 +1528,16 @@
         `;
         root.querySelector("#addT").addEventListener("click", () => toolForm());
         fillTools(root.querySelector("#tbT"), list, true);
+      }
+
+      if (activeTab === "ais") {
+        const list = sortPinned((state.ais || []).filter(a => !q || `${a.name} ${a.device} ${a.note}`.toLowerCase().includes(q)));
+        root.innerHTML = `
+          <div class="toolbar"><h2 class="toolbar-title">AI Tools</h2><button class="btn btn-primary btn-sm" id="addA">+ AI Tool</button></div>
+          <div class="table-box"><table><thead><tr><th>AI Tool</th><th>Device</th><th>Projects</th><th>Gmails</th><th class="right">Actions</th></tr></thead><tbody id="tbA"></tbody></table></div>
+        `;
+        root.querySelector("#addA").addEventListener("click", () => aiForm());
+        fillAis(root.querySelector("#tbA"), list, true);
       }
 
       if (activeTab === "account") {
