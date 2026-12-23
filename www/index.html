@@ -572,7 +572,7 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
-    const APP_VERSION = "2.3.0";
+    const APP_VERSION = "2.4.0";
     const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
@@ -884,6 +884,106 @@
           }
           closeModal();
           onConfirmed();
+        });
+      });
+    }
+
+    function openBulkDeleteModal(kind) {
+      const cfg = {
+        projects: {
+          title: "Bulk Delete Projects",
+          items: () => state.projects.map(p => ({ id: p.id, label: p.name, sub: p.status })),
+          remove: ids => { state.projects = state.projects.filter(x => !ids.has(x.id)); }
+        },
+        gmails: {
+          title: "Bulk Delete Gmails",
+          items: () => state.gmails.map(g => ({ id: g.id, label: g.email, sub: g.label || "" })),
+          remove: ids => {
+            state.gmails = state.gmails.filter(x => !ids.has(x.id));
+            state.projects.forEach(p => {
+              p.connections = (p.connections || []).filter(c => !ids.has(c.gmailId));
+              p.aiLinks = (p.aiLinks || []).filter(al => !ids.has(al.gmailId));
+            });
+          }
+        },
+        tools: {
+          title: "Bulk Delete Platforms",
+          items: () => state.tools.map(t => ({ id: t.id, label: t.name, sub: "" })),
+          remove: ids => {
+            state.tools = state.tools.filter(x => !ids.has(x.id));
+            state.projects.forEach(p => {
+              p.connections = (p.connections || []).filter(c => !ids.has(c.toolId));
+            });
+          }
+        },
+        ais: {
+          title: "Bulk Delete AI Tools",
+          items: () => (state.ais || []).map(a => ({ id: a.id, label: a.name, sub: a.device || "Web" })),
+          remove: ids => {
+            state.ais = (state.ais || []).filter(x => !ids.has(x.id));
+            state.projects.forEach(p => {
+              p.aiLinks = (p.aiLinks || []).filter(al => !ids.has(al.aiId));
+            });
+          }
+        }
+      }[kind];
+      if (!cfg) return;
+      const list = cfg.items();
+      if (!list.length) return toast("Nothing to delete");
+      const selected = new Set();
+
+      openModal(cfg.title, `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-sm" id="bdAll">Select All</button>
+            <button type="button" class="btn btn-sm" id="bdNone">Clear</button>
+          </div>
+          <span class="muted" style="font-size:12px" id="bdCount">0 selected</span>
+        </div>
+        <div style="max-height:290px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:6px;background:var(--surface-alt);margin-bottom:12px" id="bdList">
+          ${list.map(it => `
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px">
+              <span style="display:flex;align-items:center;gap:10px;min-width:0">
+                <input type="checkbox" data-bd="${it.id}" style="width:16px;height:16px;accent-color:#dc2626;cursor:pointer" />
+                <span class="fw" style="word-break:break-word">${esc(it.label)}</span>
+              </span>
+              ${it.sub ? `<span class="muted" style="font-size:11px;white-space:nowrap">${esc(it.sub)}</span>` : ""}
+            </label>
+          `).join("")}
+        </div>
+        <button type="button" class="btn btn-danger" style="width:100%" id="bdConfirm" disabled>Delete Selected (0)</button>
+      `, body => {
+        const cntEl = body.querySelector("#bdCount");
+        const goBtn = body.querySelector("#bdConfirm");
+        function syncUi() {
+          cntEl.textContent = `${selected.size} selected`;
+          goBtn.textContent = `Delete Selected (${selected.size})`;
+          goBtn.disabled = selected.size === 0;
+        }
+        body.querySelectorAll("[data-bd]").forEach(chk => chk.addEventListener("change", () => {
+          if (chk.checked) selected.add(chk.dataset.bd);
+          else selected.delete(chk.dataset.bd);
+          syncUi();
+        }));
+        body.querySelector("#bdAll").addEventListener("click", () => {
+          body.querySelectorAll("[data-bd]").forEach(chk => { chk.checked = true; selected.add(chk.dataset.bd); });
+          syncUi();
+        });
+        body.querySelector("#bdNone").addEventListener("click", () => {
+          body.querySelectorAll("[data-bd]").forEach(chk => { chk.checked = false; });
+          selected.clear();
+          syncUi();
+        });
+        goBtn.addEventListener("click", () => {
+          if (!selected.size) return;
+          const n = selected.size;
+          const copyIds = new Set(selected);
+          protectedDelete(`${n} selected item${n > 1 ? "s" : ""}`, async () => {
+            cfg.remove(copyIds);
+            await save();
+            toast(`Deleted ${n} item${n > 1 ? "s" : ""}`);
+            render();
+          });
         });
       });
     }
@@ -1568,6 +1668,7 @@
               <select class="select" id="fG"><option value="all">All Gmails</option>${state.gmails.map(g=>`<option value="${g.id}" ${fGmail===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
               <select class="select" id="fS"><option value="all">All Status</option>${["Live","Paused","Archived"].map(s=>`<option value="${s}" ${fStatus===s?"selected":""}>${s}</option>`).join("")}</select>
             </div>
+            <button class="btn btn-danger btn-sm" id="bulkP">Bulk Delete</button>
             <button class="btn btn-primary btn-sm" id="addP">+ Project</button>
           </div>
           <div class="table-box"><table><thead><tr><th>Project</th><th>Platforms</th><th>AI</th><th>Gmails</th><th>Live Link</th><th>Status</th><th class="right">Actions</th></tr></thead><tbody id="tbP"></tbody></table></div>
@@ -1575,6 +1676,7 @@
         root.querySelector("#fT").addEventListener("change", e => { fTool = e.target.value; render(); });
         root.querySelector("#fG").addEventListener("change", e => { fGmail = e.target.value; render(); });
         root.querySelector("#fS").addEventListener("change", e => { fStatus = e.target.value; render(); });
+        root.querySelector("#bulkP").addEventListener("click", () => openBulkDeleteModal("projects"));
         root.querySelector("#addP").addEventListener("click", () => projectForm());
         fillProjects(root.querySelector("#tbP"), list, true);
       }
@@ -1582,9 +1684,10 @@
       if (activeTab === "gmails") {
         const list = sortPinned(state.gmails.filter(g => !q || `${g.email} ${g.label} ${g.note}`.toLowerCase().includes(q)));
         root.innerHTML = `
-          <div class="toolbar"><h2 class="toolbar-title">Gmails</h2><button class="btn btn-primary btn-sm" id="addG">+ Gmail</button></div>
+          <div class="toolbar"><h2 class="toolbar-title">Gmails</h2><div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" id="bulkG">Bulk Delete</button><button class="btn btn-primary btn-sm" id="addG">+ Gmail</button></div></div>
           <div class="table-box"><table><thead><tr><th>Gmail</th><th>Label</th><th>Details</th><th class="right">Actions</th></tr></thead><tbody id="tbG"></tbody></table></div>
         `;
+        root.querySelector("#bulkG").addEventListener("click", () => openBulkDeleteModal("gmails"));
         root.querySelector("#addG").addEventListener("click", () => gmailForm());
         fillGmails(root.querySelector("#tbG"), list, true);
       }
@@ -1592,9 +1695,10 @@
       if (activeTab === "tools") {
         const list = sortPinned(state.tools.filter(t => !q || t.name.toLowerCase().includes(q)));
         root.innerHTML = `
-          <div class="toolbar"><h2 class="toolbar-title">Platforms</h2><button class="btn btn-primary btn-sm" id="addT">+ Platform</button></div>
+          <div class="toolbar"><h2 class="toolbar-title">Platforms</h2><div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" id="bulkT">Bulk Delete</button><button class="btn btn-primary btn-sm" id="addT">+ Platform</button></div></div>
           <div class="table-box"><table><thead><tr><th>Platform</th><th>Projects</th><th>Gmails</th><th class="right">Actions</th></tr></thead><tbody id="tbT"></tbody></table></div>
         `;
+        root.querySelector("#bulkT").addEventListener("click", () => openBulkDeleteModal("tools"));
         root.querySelector("#addT").addEventListener("click", () => toolForm());
         fillTools(root.querySelector("#tbT"), list, true);
       }
@@ -1602,9 +1706,10 @@
       if (activeTab === "ais") {
         const list = sortPinned((state.ais || []).filter(a => !q || `${a.name} ${a.device} ${a.note}`.toLowerCase().includes(q)));
         root.innerHTML = `
-          <div class="toolbar"><h2 class="toolbar-title">AI Tools</h2><button class="btn btn-primary btn-sm" id="addA">+ AI Tool</button></div>
+          <div class="toolbar"><h2 class="toolbar-title">AI Tools</h2><div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" id="bulkA">Bulk Delete</button><button class="btn btn-primary btn-sm" id="addA">+ AI Tool</button></div></div>
           <div class="table-box"><table><thead><tr><th>AI Tool</th><th>Device</th><th>Projects</th><th>Gmails</th><th class="right">Actions</th></tr></thead><tbody id="tbA"></tbody></table></div>
         `;
+        root.querySelector("#bulkA").addEventListener("click", () => openBulkDeleteModal("ais"));
         root.querySelector("#addA").addEventListener("click", () => aiForm());
         fillAis(root.querySelector("#tbA"), list, true);
       }
