@@ -117,7 +117,7 @@ export async function onRequest({ request, env }) {
   }
 
   if (url.pathname === "/api/health" && request.method === "GET") {
-    return json({ ok: true, service: "vault21-d1", appVersion: "2.2.0", hasDB: Boolean(env.DB), hasSecret: Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32) }, 200, origin, env);
+    return json({ ok: true, service: "vault21-d1", appVersion: "2.3.0", hasDB: Boolean(env.DB), hasSecret: Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32) }, 200, origin, env);
   }
 
   if (!env.DB) {

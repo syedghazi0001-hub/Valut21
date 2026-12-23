@@ -398,6 +398,9 @@
     }
     .modal-title { font-size: 18px; font-weight: 800; margin: 0; }
 
+    .note-bullets { margin: 0; padding-left: 18px; line-height: 1.5; color: var(--text); }
+    .note-bullets li { margin-bottom: 3px; }
+    .svc-editor textarea { width: 100%; grid-column: 1 / -1; min-height: 54px; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 12px; font-family: var(--font-sans); resize: vertical; }
     .ai-check-item { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-alt); margin-bottom: 8px; }
     .ai-check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-weight: 600; font-size: 13px; }
     .ai-check-head input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--blue); cursor: pointer; }
@@ -569,7 +572,7 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
-    const APP_VERSION = "2.2.0";
+    const APP_VERSION = "2.3.0";
     const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
@@ -681,6 +684,15 @@
 
     const uid = p => p + "_" + Math.random().toString(36).slice(2, 9);
     const esc = (s = "") => String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    function renderNoteHtml(text) {
+      const lines = String(text || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return "";
+      const hasBullet = lines.some(l => /^[-*•]\s+/.test(l));
+      if (hasBullet || lines.length > 1) {
+        return `<ul class="note-bullets">${lines.map(l => `<li>${esc(l.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>`;
+      }
+      return `<div>${esc(lines[0])}</div>`;
+    }
     const urlOf = (u = "") => { const s = u.trim(); return !s ? "" : /^https?:\/\//i.test(s) ? s : "https://" + s; };
 
     // Automatic silent save to Cloudflare D1 backend (or local encrypted vault in preview mode)
@@ -906,12 +918,12 @@
     backdrop.addEventListener("click", e => { if (e.target === backdrop) closeModal(); });
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
 
-    function viewProjectModal(p, selectedConnId = null, initialMode = "platforms") {
+    function viewProjectModal(p, selectedConnId = null, initialMode = "platforms", selectedAiLinkId = null) {
       const conns = p.connections || [];
       const aiLinks = p.aiLinks || [];
       let mode = initialMode;
       let activeId = selectedConnId || (conns[0]?.id || null);
-      let activeAiId = aiLinks[0]?.id || null;
+      let activeAiId = selectedAiLinkId || (aiLinks[0]?.id || null);
       const liveHref = urlOf(p.liveUrl);
 
       function paint() {
@@ -946,7 +958,7 @@
                 <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(g?.email || "—")}</div></div>
                 <div class="kv-item"><div class="kv-label">Password</div><div class="kv-val"><span class="mono" id="pwText">${pwVal ? "••••••" : "—"}</span>${pwVal ? `<button class="btn btn-sm" id="pwToggle">Show</button>` : ""}</div></div>
                 <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${url ? `<a class="link-a" href="${esc(url)}" target="_blank" rel="noopener">${esc(c.link)}</a>` : "—"}</div></div>
-                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${noteVal ? `<button class="btn btn-sm" id="noteToggle">Show Note</button><div id="noteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(noteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
+                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${noteVal ? `<button class="btn btn-sm" id="noteToggle">Show Note</button><div id="noteText" style="display:none;width:100%">${renderNoteHtml(noteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
               </div>
             </div>
           ` : ""}
@@ -954,11 +966,11 @@
 
         const aiHtml = aiLinks.length ? `
           <div class="svc-select-wrap">
-            <label for="mpAiSelect">AI / Task</label>
+            <label for="mpAiSelect">Used For</label>
             <select id="mpAiSelect" class="svc-select">
               ${aiLinks.map(item => {
                 const a = (state.ais || []).find(x => x.id === item.aiId);
-                const lbl = (item.usedFor && item.usedFor.trim()) ? `${item.usedFor.trim()} (${a?.name || "AI"})` : (a?.name || "AI");
+                const lbl = (item.usedFor && item.usedFor.trim()) ? item.usedFor.trim() : (a?.name || "AI");
                 return `<option value="${item.id}" ${item.id === activeAiId ? "selected" : ""}>${esc(lbl)}</option>`;
               }).join("")}
             </select>
@@ -967,15 +979,14 @@
             <div class="svc-detail-box">
               <div class="kv-list">
                 <div class="kv-item"><div class="kv-label">AI Tool</div><div class="kv-val fw">${esc(aiObj?.name || "—")}</div></div>
-                <div class="kv-item"><div class="kv-label">Used For</div><div class="kv-val">${esc(al.usedFor || "—")}</div></div>
                 <div class="kv-item"><div class="kv-label">Gmail</div><div class="kv-val mono">${esc(aiGmail?.email || "—")}</div></div>
                 <div class="kv-item"><div class="kv-label">Device</div><div class="kv-val">${esc(al.device || aiObj?.device || "Web")}</div></div>
                 <div class="kv-item"><div class="kv-label">Link</div><div class="kv-val">${aiUrl ? `<a class="link-a" href="${esc(aiUrl)}" target="_blank" rel="noopener">${esc(al.link || aiObj?.link || aiUrl)}</a>` : "—"}</div></div>
-                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${aiNoteVal ? `<button class="btn btn-sm" id="aiNoteToggle">Show Note</button><div id="aiNoteText" style="display:none;white-space:pre-wrap;line-height:1.45;color:var(--text)">${esc(aiNoteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
+                <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${aiNoteVal ? `<button class="btn btn-sm" id="aiNoteToggle">Show Note</button><div id="aiNoteText" style="display:none;width:100%">${renderNoteHtml(aiNoteVal)}</div>` : `<span class="muted">—</span>`}</div></div>
               </div>
             </div>
           ` : ""}
-        ` : `<div class="svc-detail-box muted">No AI tools selected yet. Click Edit to tick AI tools.</div>`;
+        ` : `<div class="svc-detail-box muted">No AI tools added yet.</div>`;
 
         openModal(p.name, `
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap">
@@ -983,16 +994,16 @@
               <span class="status status-${p.status}">${p.status}</span>
               ${liveHref ? `<a class="btn btn-sm" href="${esc(liveHref)}" target="_blank" rel="noopener" style="text-decoration:none">Open Live Link</a>` : ""}
             </div>
-            <button class="btn btn-primary btn-sm" id="mpAddSvc">+ Add Service</button>
+            <button class="btn btn-primary btn-sm" id="mpAddSvc">${mode === "ais" ? "+ Add AI" : "+ Add Service"}</button>
           </div>
           <div class="modal-tabs">
             <button class="btn btn-sm ${mode === "platforms" ? "btn-primary" : ""}" id="tabModP">Platforms (${conns.length})</button>
             <button class="btn btn-sm ${mode === "ais" ? "btn-primary" : ""}" id="tabModA">AI Tools (${aiLinks.length})</button>
           </div>
           ${mode === "platforms" ? platformsHtml : aiHtml}
-          ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Project Note:</strong> ${esc(p.note)}</div>` : ""}
+          ${p.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Project Note:</strong><div style="margin-top:6px">${renderNoteHtml(p.note)}</div></div>` : ""}
         `, body => {
-          body.querySelector("#mpAddSvc").addEventListener("click", () => addServiceModal(p));
+          body.querySelector("#mpAddSvc").addEventListener("click", () => mode === "ais" ? addAiLinkModal(p) : addServiceModal(p));
           body.querySelector("#tabModP").addEventListener("click", () => { mode = "platforms"; sfx(); paint(); });
           body.querySelector("#tabModA").addEventListener("click", () => { mode = "ais"; sfx(); paint(); });
 
@@ -1076,10 +1087,19 @@
           <div class="field"><label>Gmail</label><select name="gmailId">${state.gmails.map(g=>`<option value="${g.id}">${esc(g.email)}</option>`).join("")}</select></div>
           <div class="field"><label>Link</label><input name="link" placeholder="https://..." /></div>
           <div class="field"><label>Password (optional)</label><input name="password" type="password" /></div>
-          <div class="field"><label>Custom Note (optional)</label><textarea name="note" rows="2" placeholder="Note for this service..."></textarea></div>
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <label style="margin:0">Custom Note (bullet points)</label>
+              <button type="button" class="btn btn-sm" id="addSvcBullet">+ Bullet</button>
+            </div>
+            <textarea name="note" id="svcNoteBox" rows="3" placeholder="- Point 1&#10;- Point 2"></textarea>
+          </div>
           <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
         </form>
       `, body => {
+        const snb = body.querySelector("#svcNoteBox");
+        const sbBtn = body.querySelector("#addSvcBullet");
+        if (sbBtn && snb) sbBtn.addEventListener("click", () => { snb.value = (snb.value && !snb.value.endsWith("\n") ? snb.value + "\n" : snb.value) + "- "; snb.focus(); });
         body.querySelector("#sf").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1090,11 +1110,54 @@
       });
     }
 
+    function addAiLinkModal(p) {
+      if (!(state.ais || []).length) return toast("Add an AI tool first");
+      openModal("Add AI to Project", `
+        <form id="aifm">
+          <div class="field"><label>Used For (task / purpose)</label><input name="usedFor" required placeholder="e.g. Main Research, UI Design, Code Review" /></div>
+          <div class="field"><label>AI Tool</label><select name="aiId">${sortPinned(state.ais || []).map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</select></div>
+          <div class="field"><label>Gmail (optional)</label><select name="gmailId"><option value="">— None —</option>${state.gmails.map(g => `<option value="${g.id}">${esc(g.email)}</option>`).join("")}</select></div>
+          <div class="field"><label>Device</label><select name="device">${AI_DEVICES.map(d => `<option>${d}</option>`).join("")}</select></div>
+          <div class="field"><label>Link (optional)</label><input name="link" placeholder="https://..." /></div>
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <label style="margin:0">Custom Note (bullet points)</label>
+              <button type="button" class="btn btn-sm" id="addAiBullet">+ Bullet</button>
+            </div>
+            <textarea name="note" id="aiNoteBox" rows="3" placeholder="- Point 1&#10;- Point 2"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        const nb = body.querySelector("#aiNoteBox");
+        body.querySelector("#addAiBullet").addEventListener("click", () => {
+          nb.value = (nb.value && !nb.value.endsWith("\n") ? nb.value + "\n" : nb.value) + "- ";
+          nb.focus();
+        });
+        body.querySelector("#aifm").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const aiObj = (state.ais || []).find(x => x.id === fd.get("aiId"));
+          const nl = {
+            id: uid("al"),
+            aiId: fd.get("aiId"),
+            usedFor: (fd.get("usedFor") || "").trim(),
+            gmailId: fd.get("gmailId") || "",
+            device: fd.get("device") || aiObj?.device || "Web",
+            link: (fd.get("link") || "").trim(),
+            note: (fd.get("note") || "").trim()
+          };
+          p.aiLinks = Array.isArray(p.aiLinks) ? p.aiLinks : [];
+          p.aiLinks.push(nl);
+          await save(); sfx(true); render(); viewProjectModal(p, null, "ais"); toast("Saved");
+        });
+      });
+    }
+
     function projectForm(p = null) {
       if (!state.gmails.length || !state.tools.length) return toast("Add Gmail & Platform first");
       const conns = p?.connections?.length ? JSON.parse(JSON.stringify(p.connections)) : [{ id: uid("c"), purpose: "", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link: "", password: "" }];
-      const aiMap = {};
-      (p?.aiLinks || []).forEach(al => { aiMap[al.aiId] = { ...al }; });
+      const aiLinks = p?.aiLinks?.length ? JSON.parse(JSON.stringify(p.aiLinks)) : [];
       openModal(p ? "Edit Project" : "New Project", `
         <form id="pf">
           <div class="field"><label>Project Name</label><input name="name" required value="${esc(p?.name||"")}" /></div>
@@ -1102,7 +1165,7 @@
           <div class="field"><label>Status</label><select name="status">${["Live","Paused","Archived"].map(s=>`<option ${(p?.status||"Live")===s?"selected":""}>${s}</option>`).join("")}</select></div>
           <label class="check-row"><input type="checkbox" name="pinned" ${p?.pinned?"checked":""} /> Pin to Top 5</label>
           <div class="field"><label>Platforms & Gmails</label><div id="cArea"></div><button type="button" class="btn btn-sm" id="addC">+ Add Row</button></div>
-          <div class="field"><label>AI Tools Used (tick to add)</label><div id="aiCheckArea"></div></div>
+          <div class="field"><label>AI Tools Used (optional — same AI can be added multiple times on different Gmails)</label><div id="aiArea"></div><button type="button" class="btn btn-sm" id="addAiRow">+ Add AI</button></div>
           <div class="field"><label>Note</label><textarea name="note" rows="2">${esc(p?.note||"")}</textarea></div>
           <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
         </form>
@@ -1119,7 +1182,7 @@
               <select data-i="${i}" data-f="gmailId">${state.gmails.map(g=>`<option value="${g.id}" ${c.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
               <input placeholder="Link" value="${esc(c.link)}" data-i="${i}" data-f="link"/>
               <input placeholder="Password (optional)" value="${esc(c.password)}" data-i="${i}" data-f="password"/>
-              <input placeholder="Custom note (optional)" value="${esc(c.note||"")}" data-i="${i}" data-f="note"/>
+              <textarea placeholder="Custom note — one bullet per line (- point 1)" data-i="${i}" data-f="note">${esc(c.note||"")}</textarea>
               <button type="button" class="btn btn-danger btn-sm" data-rm="${i}">Remove</button>
             `;
             area.appendChild(box);
@@ -1130,48 +1193,54 @@
         draw();
         body.querySelector("#addC").addEventListener("click", () => { conns.push({ id: uid("c"), purpose:"", toolId: state.tools[0].id, gmailId: state.gmails[0].id, link:"", password:"", note:"" }); draw(); });
 
-        const aiArea = body.querySelector("#aiCheckArea");
-        function drawAiChecks() {
+        const aiArea = body.querySelector("#aiArea");
+        function drawAiRows() {
           aiArea.innerHTML = "";
           const allAis = sortPinned(state.ais || []);
-          if (!allAis.length) { aiArea.innerHTML = `<div class="muted">No AI tools added yet.</div>`; return; }
-          allAis.forEach(a => {
-            const active = aiMap[a.id];
+          if (!aiLinks.length) {
+            aiArea.innerHTML = `<div class="muted" style="font-size:12px;margin-bottom:6px">No AI added (optional). Click + Add AI below.</div>`;
+          }
+          aiLinks.forEach((al, i) => {
             const box = document.createElement("div");
-            box.className = "ai-check-item";
+            box.className = "svc-editor";
             box.innerHTML = `
-              <label class="ai-check-head">
-                <span style="display:flex;align-items:center;gap:8px">
-                  <input type="checkbox" data-aichk="${a.id}" ${active ? "checked" : ""} />
-                  <span>${esc(a.name)}</span>
-                </span>
-                <span class="muted" style="font-size:11px">${esc(active?.device || a.device || "Web")}</span>
-              </label>
-              ${active ? `
-                <div class="ai-check-fields">
-                  <input placeholder="Used for (e.g. Coding, Research)" value="${esc(active.usedFor||"")}" data-aiid="${a.id}" data-aif="usedFor" />
-                  <select data-aiid="${a.id}" data-aif="device">${AI_DEVICES.map(d => `<option ${(active.device||a.device||"Web")===d?"selected":""}>${d}</option>`).join("")}</select>
-                  <select data-aiid="${a.id}" data-aif="gmailId"><option value="">— Gmail (optional) —</option>${state.gmails.map(g => `<option value="${g.id}" ${active.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
-                  <input placeholder="Link (optional)" value="${esc(active.link||"")}" data-aiid="${a.id}" data-aif="link" />
-                  <input class="full" placeholder="Custom note (optional)" value="${esc(active.note||"")}" data-aiid="${a.id}" data-aif="note" />
-                </div>
-              ` : ""}
+              <input placeholder="Used for (e.g. Main Research, UI Design, Code)" value="${esc(al.usedFor||"")}" data-ai-i="${i}" data-ai-f="usedFor" />
+              <select data-ai-i="${i}" data-ai-f="aiId">${allAis.map(a => `<option value="${a.id}" ${al.aiId===a.id?"selected":""}>${esc(a.name)}</option>`).join("")}</select>
+              <select data-ai-i="${i}" data-ai-f="gmailId"><option value="">— Gmail (optional) —</option>${state.gmails.map(g => `<option value="${g.id}" ${al.gmailId===g.id?"selected":""}>${esc(g.email)}</option>`).join("")}</select>
+              <select data-ai-i="${i}" data-ai-f="device">${AI_DEVICES.map(d => `<option ${(al.device||"Web")===d?"selected":""}>${d}</option>`).join("")}</select>
+              <input placeholder="Link (optional)" value="${esc(al.link||"")}" data-ai-i="${i}" data-ai-f="link" />
+              <textarea placeholder="Custom note — one bullet per line (- point 1)" data-ai-i="${i}" data-ai-f="note">${esc(al.note||"")}</textarea>
+              <div style="display:flex;gap:8px;justify-content:flex-end;grid-column:1 / -1">
+                <button type="button" class="btn btn-sm" data-ai-bul="${i}">+ Bullet</button>
+                <button type="button" class="btn btn-danger btn-sm" data-ai-rm="${i}">Remove</button>
+              </div>
             `;
             aiArea.appendChild(box);
           });
-          aiArea.querySelectorAll("[data-aichk]").forEach(chk => chk.addEventListener("change", () => {
-            const id = chk.dataset.aichk;
-            const aObj = (state.ais || []).find(x => x.id === id);
-            if (chk.checked) aiMap[id] = { id: uid("al"), aiId: id, usedFor: "", gmailId: "", device: aObj?.device || "Web", link: aObj?.link || "", note: "" };
-            else delete aiMap[id];
-            sfx(); drawAiChecks();
+          aiArea.querySelectorAll("[data-ai-i]").forEach(el => el.addEventListener("input", () => {
+            aiLinks[Number(el.dataset.aiI)][el.dataset.aiF] = el.value;
           }));
-          aiArea.querySelectorAll("[data-aiid]").forEach(el => el.addEventListener("input", () => {
-            const entry = aiMap[el.dataset.aiid];
-            if (entry) entry[el.dataset.aif] = el.value;
+          aiArea.querySelectorAll("[data-ai-bul]").forEach(b => b.addEventListener("click", () => {
+            const idx = Number(b.dataset.aiBul);
+            const ta = aiArea.querySelector(`textarea[data-ai-i="${idx}"]`);
+            if (ta) {
+              ta.value = (ta.value && !ta.value.endsWith("\n") ? ta.value + "\n" : ta.value) + "- ";
+              aiLinks[idx].note = ta.value;
+              ta.focus();
+            }
+          }));
+          aiArea.querySelectorAll("[data-ai-rm]").forEach(b => b.addEventListener("click", () => {
+            aiLinks.splice(Number(b.dataset.aiRm), 1);
+            drawAiRows();
           }));
         }
-        drawAiChecks();
+        drawAiRows();
+        body.querySelector("#addAiRow").addEventListener("click", () => {
+          const firstAi = (state.ais || [])[0];
+          if (!firstAi) return toast("Add an AI tool first");
+          aiLinks.push({ id: uid("al"), aiId: firstAi.id, usedFor: "", gmailId: "", device: firstAi.device || "Web", link: firstAi.link || "", note: "" });
+          drawAiRows();
+        });
         body.querySelector("#pf").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1179,7 +1248,7 @@
             id: p?.id || uid("p"), name: fd.get("name").trim(), liveUrl: (fd.get("liveUrl") || "").trim(), status: fd.get("status"),
             pinned: fd.get("pinned") === "on", note: fd.get("note").trim(),
             connections: conns.filter(c => c.toolId && c.gmailId).map(c => ({ ...c, purpose: c.purpose.trim(), link: c.link.trim(), note: (c.note || "").trim() })),
-            aiLinks: Object.values(aiMap).map(al => ({ ...al, usedFor: (al.usedFor||"").trim(), link: (al.link||"").trim(), note: (al.note||"").trim() }))
+            aiLinks: aiLinks.filter(al => al.aiId).map(al => ({ ...al, usedFor: (al.usedFor||"").trim(), link: (al.link||"").trim(), note: (al.note||"").trim() }))
           };
           if (p) state.projects[state.projects.findIndex(x=>x.id===p.id)] = item;
           else state.projects.unshift(item);
@@ -1274,11 +1343,11 @@
             <button class="btn btn-primary btn-sm" data-oap="${i}">View</button>
           </div>
         `).join("")}</div>` : `<div class="muted">No projects using ${esc(a.name)} yet.</div>`}
-        ${a.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong> ${esc(a.note)}</div>` : ""}
+        ${a.note ? `<div class="svc-detail-box" style="margin-top:12px"><strong>Note:</strong><div style="margin-top:6px">${renderNoteHtml(a.note)}</div></div>` : ""}
       `, body => {
         body.querySelectorAll("[data-oap]").forEach(btn => btn.addEventListener("click", () => {
           const r = rows[Number(btn.dataset.oap)];
-          viewProjectModal(r.p, null, "ais");
+          viewProjectModal(r.p, null, "ais", r.al.id);
         }));
       });
     }
