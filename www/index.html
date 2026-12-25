@@ -543,6 +543,7 @@
         <button class="nav-btn" data-tab="gmails"><span>Gmails</span><span class="nav-count" id="cntG">0</span></button>
         <button class="nav-btn" data-tab="tools"><span>Platforms</span><span class="nav-count" id="cntT">0</span></button>
         <button class="nav-btn" data-tab="ais"><span>AI</span><span class="nav-count" id="cntA">0</span></button>
+        <button class="nav-btn" data-tab="passwords"><span>Passwords</span><span class="nav-count" id="cntPW">0</span></button>
         <button class="nav-btn" data-tab="account"><span>Account</span></button>
       </nav>
 
@@ -590,7 +591,7 @@
   <input type="file" id="importInput" accept=".json,application/json" style="display:none" />
 
   <script>
-    const APP_VERSION = "2.5.0";
+    const APP_VERSION = "2.6.0";
     const API_BASE = (((window.VAULT21_CONFIG && window.VAULT21_CONFIG.API_BASE) || (location.protocol.startsWith("http") && !location.hostname.includes("googleusercontent") && !location.hostname.includes("gemini.google") && !location.hostname.includes("localhost") ? location.origin : ""))).replace(/\/$/, "");
     const USERS_KEY = "vault21_local_users_v7"; // Used only when API_BASE is empty (preview mode)
     const SESSION_KEY = "vault21_session_v7";
@@ -610,7 +611,8 @@
       { id: "ai_cursor", name: "Cursor", device: "Desktop", link: "https://cursor.com", note: "", pinned: false },
       { id: "ai_copilot", name: "GitHub Copilot", device: "Desktop", link: "https://github.com/features/copilot", note: "", pinned: false }
     ]);
-    const emptyVault = () => ({ gmails: [], tools: [], ais: defaultAiTools(), projects: [] });
+    const PW_CATS = ["General", "Script", "API", "App", "Domain", "Other"];
+    const emptyVault = () => ({ gmails: [], tools: [], ais: defaultAiTools(), passwords: [], projects: [] });
     const starterVault = () => ({
       gmails: [
         { id: "g1", email: "dev.alpha@gmail.com", label: "Main Dev", password: "demo-alpha-pass", note: "Primary GitHub & Cloudflare", pinned: true },
@@ -679,6 +681,8 @@
       d.tools.forEach(t => { t.pinned = !!t.pinned; });
       if (!Array.isArray(d.ais) || !d.ais.length) d.ais = defaultAiTools();
       d.ais.forEach(a => { a.device = a.device || "Web"; a.link = a.link || ""; a.note = a.note || ""; a.pinned = !!a.pinned; });
+      if (!Array.isArray(d.passwords)) d.passwords = [];
+      d.passwords.forEach(pw => { pw.title = pw.title || ""; pw.username = pw.username || ""; pw.password = pw.password || ""; pw.url = pw.url || ""; pw.category = pw.category || "General"; pw.note = pw.note || ""; pw.pinned = !!pw.pinned; });
       d.projects.forEach(p => {
         p.connections = Array.isArray(p.connections) ? p.connections : [];
         p.connections.forEach(c => { c.purpose = c.purpose || ""; c.password = c.password || ""; c.link = c.link || ""; c.note = c.note || ""; });
@@ -695,8 +699,8 @@
     let prefs = loadJSON(PREF_KEY) || { theme: "light", sound: true, autoLockMin: 0 };
     let activeTab = "dashboard";
     let fTool = "all", fGmail = "all", fStatus = "all", query = "";
-    let dashCollapsed = { projects: false, gmails: true, tools: true, ais: true };
-    let dashShowAll = { projects: false, gmails: false, tools: false, ais: false };
+    let dashCollapsed = { projects: false, gmails: true, tools: true, ais: true, passwords: true };
+    let dashShowAll = { projects: false, gmails: false, tools: false, ais: false, passwords: false };
     let audioCtx = null;
     let lockTimer = null;
 
@@ -711,7 +715,15 @@
       }
       return `<div>${esc(lines[0])}</div>`;
     }
-    const urlOf = (u = "") => { const s = u.trim(); return !s ? "" : /^https?:\/\//i.test(s) ? s : "https://" + s; };
+    const urlOf = (u = "") => {
+      const s = String(u || "").trim();
+      if (!s || /^(javascript|data|vbscript|file):/i.test(s)) return "";
+      const norm = /^https?:\/\//i.test(s) ? s : "https://" + s;
+      try {
+        const parsed = new URL(norm);
+        return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : "";
+      } catch { return ""; }
+    };
 
     // Automatic silent save to Cloudflare D1 backend (or local encrypted vault in preview mode)
     async function save() {
@@ -804,7 +816,7 @@
         ["Ctrl + K  /  /", "Jump to Search"],
         ["N", "Open + Add menu"],
         ["Alt + R", "Refresh & sync database"],
-        ["1 – 6", "Switch tabs (Dashboard → Account)"],
+        ["1 – 7", "Switch tabs (Dashboard → Account)"],
         ["T", "Toggle Light / Dark theme"],
         ["Esc", "Close popup or mobile menu"],
         ["?", "Show this Shortcuts guide"]
@@ -982,6 +994,13 @@
             });
           }
         },
+        passwords: {
+          title: "Bulk Delete Passwords",
+          items: () => (state.passwords || []).map(pw => ({ id: pw.id, label: pw.title || pw.username || "Entry", sub: pw.category || "General" })),
+          remove: ids => {
+            state.passwords = (state.passwords || []).filter(x => !ids.has(x.id));
+          }
+        },
         ais: {
           title: "Bulk Delete AI Tools",
           items: () => (state.ais || []).map(a => ({ id: a.id, label: a.name, sub: a.device || "Web" })),
@@ -1059,6 +1078,7 @@
       document.getElementById("cntG").textContent = state.gmails.length;
       document.getElementById("cntT").textContent = state.tools.length;
       const ca = document.getElementById("cntA"); if (ca) ca.textContent = (state.ais || []).length;
+      const cpw = document.getElementById("cntPW"); if (cpw) cpw.textContent = (state.passwords || []).length;
     }
 
     function go(tab) {
@@ -1066,7 +1086,7 @@
       toggleDrawer(false);
       activeTab = tab;
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-      document.getElementById("pageTitle").textContent = ({ dashboard:"Dashboard", projects:"Projects", gmails:"Gmails", tools:"Platforms", ais:"AI Tools", account:"Account" })[tab] || "Vault21";
+      document.getElementById("pageTitle").textContent = ({ dashboard:"Dashboard", projects:"Projects", gmails:"Gmails", tools:"Platforms", ais:"AI Tools", passwords:"Passwords", account:"Account" })[tab] || "Vault21";
       render();
     }
 
@@ -1527,6 +1547,98 @@
       });
     }
 
+    function genStrongPw(len = 18) {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=";
+      const arr = new Uint32Array(len);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, n => chars[n % chars.length]).join("");
+    }
+
+    function passwordForm(pw = null) {
+      openModal(pw ? "Edit Password Entry" : "Add Password Entry", `
+        <form id="pwf">
+          <div class="field"><label>Title / Label</label><input name="title" required value="${esc(pw?.title||"")}" placeholder="e.g. Google Script - 100 Gmails/Day" /></div>
+          <div class="field"><label>Category</label><select name="category">${PW_CATS.map(c => `<option ${(pw?.category||"General")===c?"selected":""}>${c}</option>`).join("")}</select></div>
+          <div class="field"><label>Username / Gmail / ID (optional)</label><input name="username" value="${esc(pw?.username||"")}" placeholder="you@gmail.com or key name" /></div>
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <label style="margin:0">Password / Secret / Token</label>
+              <button type="button" class="btn btn-sm" id="genPwBtn">Generate Strong</button>
+            </div>
+            <input name="password" id="pwValInput" value="${esc(pw?.password||"")}" placeholder="Enter password or secret" autocomplete="new-password" />
+          </div>
+          <div class="field"><label>URL / Link (optional)</label><input name="url" value="${esc(pw?.url||"")}" placeholder="https://script.google.com/..." /></div>
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+              <label style="margin:0">Custom Note (bullet points)</label>
+              <button type="button" class="btn btn-sm" id="addPwBullet">+ Bullet</button>
+            </div>
+            <textarea name="note" id="pwNoteBox" rows="3" placeholder="- Point 1&#10;- Point 2">${esc(pw?.note||"")}</textarea>
+          </div>
+          <label class="check-row"><input type="checkbox" name="pinned" ${pw?.pinned?"checked":""} /> Pin to Top 5</label>
+          <button type="submit" class="btn btn-primary" style="width:100%">Save</button>
+        </form>
+      `, body => {
+        body.querySelector("#genPwBtn").addEventListener("click", () => {
+          body.querySelector("#pwValInput").value = genStrongPw(18);
+          sfx();
+        });
+        const nb = body.querySelector("#pwNoteBox");
+        body.querySelector("#addPwBullet").addEventListener("click", () => {
+          nb.value = (nb.value && !nb.value.endsWith("\n") ? nb.value + "\n" : nb.value) + "- ";
+          nb.focus();
+        });
+        body.querySelector("#pwf").addEventListener("submit", async e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const item = {
+            id: pw?.id || uid("pw"),
+            title: (fd.get("title") || "").trim(),
+            category: fd.get("category") || "General",
+            username: (fd.get("username") || "").trim(),
+            password: fd.get("password") || "",
+            url: (fd.get("url") || "").trim(),
+            note: (fd.get("note") || "").trim(),
+            pinned: fd.get("pinned") === "on"
+          };
+          state.passwords = state.passwords || [];
+          if (pw) state.passwords[state.passwords.findIndex(x => x.id === pw.id)] = item;
+          else state.passwords.unshift(item);
+          await save(); sfx(true); closeModal(); toast("Saved"); render();
+        });
+      });
+    }
+
+    function viewPasswordModal(pw) {
+      const href = urlOf(pw.url);
+      let shown = false;
+      openModal(pw.title || "Password Entry", `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:8px;flex-wrap:wrap">
+          <span class="status status-Live">${esc(pw.category || "General")}</span>
+          ${href ? `<div style="display:flex;gap:6px"><a class="btn btn-sm" href="${esc(href)}" target="_blank" rel="noopener" style="text-decoration:none">Open Link</a><button class="btn btn-sm" id="vpUrlCopy">Copy Link</button></div>` : ""}
+        </div>
+        <div class="svc-detail-box">
+          <div class="kv-list">
+            <div class="kv-item"><div class="kv-label">Username / Email</div><div class="kv-val"><span class="mono">${esc(pw.username || "—")}</span>${pw.username ? `<button class="btn btn-sm copy-chip" id="vpUserCopy">Copy</button>` : ""}</div></div>
+            <div class="kv-item"><div class="kv-label">Password / Secret</div><div class="kv-val"><span class="mono" id="vpPwText">${pw.password ? "••••••" : "—"}</span>${pw.password ? `<button class="btn btn-sm" id="vpPwToggle">Show</button><button class="btn btn-sm copy-chip" id="vpPwCopy">Copy</button>` : ""}</div></div>
+            <div class="kv-item"><div class="kv-label">URL</div><div class="kv-val">${href ? `<a class="link-a" href="${esc(href)}" target="_blank" rel="noopener">${esc(pw.url)}</a>` : "—"}</div></div>
+            <div class="kv-item" style="align-items:flex-start"><div class="kv-label">Custom Note</div><div class="kv-val" style="flex-direction:column;align-items:flex-start;gap:6px">${pw.note ? `<button class="btn btn-sm" id="vpNoteToggle">Show Note</button><div id="vpNoteText" style="display:none;width:100%">${renderNoteHtml(pw.note)}</div>` : `<span class="muted">—</span>`}</div></div>
+          </div>
+        </div>
+      `, body => {
+        const uc = body.querySelector("#vpUserCopy"); if (uc) uc.addEventListener("click", () => copyText(pw.username, uc));
+        const pc = body.querySelector("#vpPwCopy"); if (pc) pc.addEventListener("click", () => copyText(pw.password, pc));
+        const urlc = body.querySelector("#vpUrlCopy"); if (urlc) urlc.addEventListener("click", () => copyText(href, urlc));
+        const pt = body.querySelector("#vpPwToggle");
+        if (pt) pt.addEventListener("click", () => { shown = !shown; body.querySelector("#vpPwText").textContent = shown ? pw.password : "••••••"; pt.textContent = shown ? "Hide" : "Show"; sfx(); });
+        const nt = body.querySelector("#vpNoteToggle");
+        if (nt) {
+          let ns = false;
+          nt.addEventListener("click", () => { ns = !ns; body.querySelector("#vpNoteText").style.display = ns ? "block" : "none"; nt.textContent = ns ? "Hide Note" : "Show Note"; sfx(); });
+        }
+      });
+    }
+
     function quickAdd() {
       openModal("Add New", `
         <div style="display:flex;flex-direction:column;gap:10px">
@@ -1534,12 +1646,14 @@
           <button class="btn" id="qG">Gmail</button>
           <button class="btn" id="qT">Platform</button>
           <button class="btn" id="qA">AI Tool</button>
+          <button class="btn" id="qPW">Password Entry</button>
         </div>
       `, b => {
         b.querySelector("#qP").addEventListener("click", () => projectForm());
         b.querySelector("#qG").addEventListener("click", () => gmailForm());
         b.querySelector("#qT").addEventListener("click", () => toolForm());
         b.querySelector("#qA").addEventListener("click", () => aiForm());
+        b.querySelector("#qPW").addEventListener("click", () => passwordForm());
       });
     }
 
@@ -1648,6 +1762,30 @@
       });
     }
 
+    function fillPasswords(tb, list, allowDelete) {
+      tb.innerHTML = "";
+      if (!list.length) { tb.innerHTML = `<tr class="empty"><td colspan="5">No password entries yet.</td></tr>`; return; }
+      list.forEach(pw => {
+        const href = urlOf(pw.url);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="fw">${esc(pw.title)}</td>
+          <td class="mono muted">${esc(pw.username || "—")}</td>
+          <td>${href ? `<div class="acts"><a class="btn btn-sm" href="${esc(href)}" target="_blank" rel="noopener" style="text-decoration:none">Open</a><button class="btn btn-sm" data-copy-url>Copy</button></div>` : `<span class="muted">—</span>`}</td>
+          <td><button class="btn btn-primary btn-sm" data-view>View</button></td>
+          <td><div class="acts"><button class="btn btn-sm" data-ed>Edit</button>${allowDelete ? `<button class="btn btn-danger btn-sm" data-dl>Delete</button>` : ""}</div></td>
+        `;
+        tr.querySelector("[data-view]").addEventListener("click", () => viewPasswordModal(pw));
+        const cu = tr.querySelector("[data-copy-url]"); if (cu) cu.addEventListener("click", () => copyText(href, cu));
+        tr.querySelector("[data-ed]").addEventListener("click", () => passwordForm(pw));
+        if (allowDelete) tr.querySelector("[data-dl]").addEventListener("click", () => protectedDelete(pw.title, async () => {
+          state.passwords = (state.passwords || []).filter(x => x.id !== pw.id);
+          await save(); toast("Deleted"); render();
+        }));
+        tb.appendChild(tr);
+      });
+    }
+
     function render() {
       counts();
       const root = document.getElementById("viewRoot");
@@ -1659,6 +1797,7 @@
         const sG = sortPinned(state.gmails), gSlice = dashShowAll.gmails ? sG : sG.slice(0, 5);
         const sT = sortPinned(state.tools), tSlice = dashShowAll.tools ? sT : sT.slice(0, 5);
         const allAis = state.ais || [], sA = sortPinned(allAis), aSlice = dashShowAll.ais ? sA : sA.slice(0, 5);
+        const allPws = state.passwords || [], sPW = sortPinned(allPws), pwSlice = dashShowAll.passwords ? sPW : sPW.slice(0, 5);
 
         root.innerHTML = `
           <div class="stats">
@@ -1710,6 +1849,17 @@
               ${allAis.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaA">${dashShowAll.ais ? "Show Top 5" : `View All (${allAis.length})`}</button></div>` : ""}
             </div>
           </section>
+
+          <section class="dash-section ${dashCollapsed.passwords ? "collapsed" : ""}">
+            <div class="dash-head" data-tog="passwords">
+              <div class="dash-title">${dashCollapsed.passwords ? "▸" : "▾"} Passwords (${allPws.length})</div>
+              <button class="btn btn-primary btn-sm" id="dpw">+ Password</button>
+            </div>
+            <div class="dash-body">
+              <div class="table-box"><table><thead><tr><th>Title</th><th>Username</th><th>URL</th><th>Details</th><th class="right">Action</th></tr></thead><tbody id="tbDPW"></tbody></table></div>
+              ${allPws.length > 5 ? `<div class="dash-foot"><button class="btn btn-sm" id="vaPW">${dashShowAll.passwords ? "Show Top 5" : `View All (${allPws.length})`}</button></div>` : ""}
+            </div>
+          </section>
         `;
         root.querySelectorAll(".stat").forEach(el => el.addEventListener("click", () => go(el.dataset.go)));
         root.querySelectorAll("[data-tog]").forEach(h => h.addEventListener("click", e => { if (e.target.closest("button")) return; sfx(); dashCollapsed[h.dataset.tog] = !dashCollapsed[h.dataset.tog]; render(); }));
@@ -1717,15 +1867,18 @@
         root.querySelector("#dg").addEventListener("click", () => gmailForm());
         root.querySelector("#dt").addEventListener("click", () => toolForm());
         root.querySelector("#da").addEventListener("click", () => aiForm());
+        root.querySelector("#dpw").addEventListener("click", () => passwordForm());
         const vp = root.querySelector("#vaP"); if (vp) vp.addEventListener("click", () => { dashShowAll.projects = !dashShowAll.projects; render(); });
         const vg = root.querySelector("#vaG"); if (vg) vg.addEventListener("click", () => { dashShowAll.gmails = !dashShowAll.gmails; render(); });
         const vt = root.querySelector("#vaT"); if (vt) vt.addEventListener("click", () => { dashShowAll.tools = !dashShowAll.tools; render(); });
         const va = root.querySelector("#vaA"); if (va) va.addEventListener("click", () => { dashShowAll.ais = !dashShowAll.ais; render(); });
+        const vpw = root.querySelector("#vaPW"); if (vpw) vpw.addEventListener("click", () => { dashShowAll.passwords = !dashShowAll.passwords; render(); });
 
         fillProjects(root.querySelector("#tbDP"), pSlice, false);
         fillGmails(root.querySelector("#tbDG"), gSlice, false);
         fillTools(root.querySelector("#tbDT"), tSlice, false);
         fillAis(root.querySelector("#tbDA"), aSlice, false);
+        fillPasswords(root.querySelector("#tbDPW"), pwSlice, false);
       }
 
       if (activeTab === "projects") {
@@ -1790,12 +1943,23 @@
         fillAis(root.querySelector("#tbA"), list, true);
       }
 
+      if (activeTab === "passwords") {
+        const list = sortPinned((state.passwords || []).filter(pw => !q || `${pw.title} ${pw.username} ${pw.category} ${pw.url} ${pw.note}`.toLowerCase().includes(q)));
+        root.innerHTML = `
+          <div class="toolbar"><h2 class="toolbar-title">Passwords</h2><div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" id="bulkPW">Bulk Delete</button><button class="btn btn-primary btn-sm" id="addPW">+ Password</button></div></div>
+          <div class="table-box"><table><thead><tr><th>Title</th><th>Username</th><th>URL</th><th>Details</th><th class="right">Actions</th></tr></thead><tbody id="tbPW"></tbody></table></div>
+        `;
+        root.querySelector("#bulkPW").addEventListener("click", () => openBulkDeleteModal("passwords"));
+        root.querySelector("#addPW").addEventListener("click", () => passwordForm());
+        fillPasswords(root.querySelector("#tbPW"), list, true);
+      }
+
       if (activeTab === "account") {
         root.innerHTML = `
           <div class="table-box">
             <table><tbody>
               <tr><td class="fw">Signed In</td><td class="mono muted">${esc(currentUser?.email || "")}</td><td class="right"><button class="btn btn-danger btn-sm" id="outBtn">Sign Out</button></td></tr>
-              <tr><td class="fw">Keyboard Shortcuts</td><td class="muted">Ctrl+K search, 1–6 tabs, N add, T theme</td><td class="right"><button class="btn btn-sm" id="showShortcutsBtn">View (?)</button></td></tr>
+              <tr><td class="fw">Keyboard Shortcuts</td><td class="muted">Ctrl+K search, 1–7 tabs, N add, T theme</td><td class="right"><button class="btn btn-sm" id="showShortcutsBtn">View (?)</button></td></tr>
               <tr><td class="fw">Auto-Lock</td><td class="muted">Lock after inactivity</td><td class="right"><select class="select" id="alSel">${[0,5,15,30].map(m=>`<option value="${m}" ${prefs.autoLockMin===m?"selected":""}>${m===0?"Off":m+" min"}</option>`).join("")}</select></td></tr>
               <tr><td class="fw">Export Backup</td><td class="muted">Encrypted JSON file</td><td class="right"><button class="btn btn-primary btn-sm" id="exp">Download</button></td></tr>
               <tr><td class="fw">Import Backup</td><td class="muted">Restore from JSON</td><td class="right"><button class="btn btn-sm" id="imp">Choose File</button></td></tr>
@@ -1953,8 +2117,8 @@
       } else if (e.key === "?") {
         e.preventDefault();
         openShortcutsModal();
-      } else if (["1","2","3","4","5","6"].includes(e.key)) {
-        const tabs = ["dashboard","projects","gmails","tools","ais","account"];
+      } else if (["1","2","3","4","5","6","7"].includes(e.key)) {
+        const tabs = ["dashboard","projects","gmails","tools","ais","passwords","account"];
         go(tabs[Number(e.key) - 1]);
       }
     });

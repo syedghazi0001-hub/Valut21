@@ -1,26 +1,78 @@
+/**
+ * Vault21 Hardened Cloudflare Pages Function (/api/*) — v2.6.0
+ * Security Engines:
+ *  - Per-IP sliding-window Rate Limiter (auth: 20/5min, vault: 120/1min)
+ *  - D1-backed Account Lockout (5 failed attempts -> 15 min cooldown)
+ *  - Strict IDOR Prevention (user_id ONLY from HMAC-SHA256 verified token)
+ *  - 100% Parameterized D1 prepared statements (.bind) against SQL Injection
+ *  - Strict CORS Origin allowlist + Content-Type JSON enforcement
+ *  - Prototype-pollution JSON sanitizer (__proto__, constructor, prototype stripped)
+ *  - Zero-knowledge AES-256-GCM encrypted vault blobs only
+ *  - Constant-time HMAC/hash comparison (timingSafeEqual)
+ */
+
+const APP_VERSION = "2.6.0";
 const SESSION_TTL_SEC = 60 * 60 * 24 * 90;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_FAILS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 
-function securityHeaders(origin, env) {
-  const allowed = (env.ALLOWED_ORIGIN || "*").trim();
-  const corsOrigin = allowed === "*" ? (origin || "*") : (origin === allowed ? allowed : allowed);
+// In-isolate sliding window rate limiter (defends against rapid brute-force & scraping)
+const rateBuckets = new Map();
+function checkRateLimit(key, maxReqs, windowMs) {
+  const now = Date.now();
+  let arr = rateBuckets.get(key);
+  if (!arr) { arr = []; rateBuckets.set(key, arr); }
+  const cutoff = now - windowMs;
+  while (arr.length && arr[0] < cutoff) arr.shift();
+  if (arr.length >= maxReqs) return false;
+  arr.push(now);
+  // Prevent unbounded memory growth
+  if (rateBuckets.size > 5000) {
+    const firstKey = rateBuckets.keys().next().value;
+    rateBuckets.delete(firstKey);
+  }
+  return true;
+}
+
+const DEFAULT_ALLOWED = [
+  "https://valut21.pages.dev",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  "null"
+];
+
+function resolveCorsOrigin(origin, env) {
+  const custom = (env.ALLOWED_ORIGIN || "").trim();
+  const list = custom ? custom.split(",").map(s => s.trim()).filter(Boolean) : DEFAULT_ALLOWED;
+  if (!origin) return list[0];
+  if (list.includes("*")) return origin;
+  if (list.includes(origin) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    return origin;
+  }
+  return list[0];
+}
+
+function securityHeaders(origin, env, extra = {}) {
   return {
-    "Access-Control-Allow-Origin": corsOrigin,
+    "Access-Control-Allow-Origin": resolveCorsOrigin(origin, env),
     "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "X-Permitted-Cross-Domain-Policies": "none",
+    "Cross-Origin-Resource-Policy": "same-origin",
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
     "Cache-Control": "no-store",
-    "Content-Type": "application/json; charset=utf-8"
+    "Content-Type": "application/json; charset=utf-8",
+    ...extra
   };
 }
 
-const json = (data, status, origin, env) =>
-  new Response(JSON.stringify(data), { status, headers: securityHeaders(origin, env) });
+const json = (data, status, origin, env, extra = {}) =>
+  new Response(JSON.stringify(data), { status, headers: securityHeaders(origin, env, extra) });
 
 function b64url(bytes) {
   let s = "";
@@ -71,7 +123,7 @@ async function verifyToken(authHeader, secret) {
   );
   if (!ok) return null;
   const payload = JSON.parse(new TextDecoder().decode(unb64url(parts[0])));
-  if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+  if (!payload || !payload.sub || !payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
   return payload;
 }
 
@@ -94,12 +146,27 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+function sanitizeJson(val) {
+  if (Array.isArray(val)) return val.map(sanitizeJson);
+  if (val && typeof val === "object") {
+    const clean = Object.create(null);
+    for (const [k, v] of Object.entries(val)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      clean[k] = sanitizeJson(v);
+    }
+    return clean;
+  }
+  return val;
+}
+
 async function readJson(req) {
+  const ctype = (req.headers.get("content-type") || "").toLowerCase();
+  if (!ctype.includes("application/json")) throw new Error("UNSUPPORTED_MEDIA");
   const len = Number(req.headers.get("content-length") || 0);
   if (len > MAX_BODY_BYTES) throw new Error("PAYLOAD_TOO_LARGE");
   const text = await req.text();
   if (text.length > MAX_BODY_BYTES) throw new Error("PAYLOAD_TOO_LARGE");
-  return JSON.parse(text || "{}");
+  return sanitizeJson(JSON.parse(text || "{}"));
 }
 
 async function logAudit(env, userId, action) {
@@ -110,6 +177,7 @@ async function logAudit(env, userId, action) {
 
 export async function onRequest({ request, env }) {
   const origin = request.headers.get("Origin") || "";
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const url = new URL(request.url);
 
   if (request.method === "OPTIONS") {
@@ -117,7 +185,13 @@ export async function onRequest({ request, env }) {
   }
 
   if (url.pathname === "/api/health" && request.method === "GET") {
-    return json({ ok: true, service: "vault21-d1", appVersion: "2.5.0", hasDB: Boolean(env.DB), hasSecret: Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32) }, 200, origin, env);
+    return json({
+      ok: true,
+      service: "vault21-d1",
+      appVersion: APP_VERSION,
+      hasDB: Boolean(env.DB),
+      hasSecret: Boolean(env.SESSION_SECRET && env.SESSION_SECRET.length >= 32)
+    }, 200, origin, env);
   }
 
   if (!env.DB) {
@@ -127,12 +201,21 @@ export async function onRequest({ request, env }) {
     return json({ error: "SESSION_SECRET (32+ chars) missing in Cloudflare Pages Settings." }, 500, origin, env);
   }
 
+  // Apply per-IP rate limiting before processing auth or vault routes
+  const isAuth = url.pathname.startsWith("/api/auth/");
+  if (isAuth && !checkRateLimit(`auth:${ip}`, 20, 5 * 60 * 1000)) {
+    return json({ error: "Too many auth attempts. Please wait 5 minutes." }, 429, origin, env, { "Retry-After": "300" });
+  }
+  if (!isAuth && !checkRateLimit(`api:${ip}`, 120, 60 * 1000)) {
+    return json({ error: "Rate limit exceeded. Slow down and retry." }, 429, origin, env, { "Retry-After": "60" });
+  }
+
   try {
     if (url.pathname === "/api/auth/register" && request.method === "POST") {
       const body = await readJson(request);
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      if (!email.includes("@") || password.length < 8) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {
         return json({ error: "Valid email and password (8+ chars) required" }, 400, origin, env);
       }
       const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?1 LIMIT 1").bind(email).first();
@@ -202,6 +285,7 @@ export async function onRequest({ request, env }) {
       return json({ token, email: user.email }, 200, origin, env);
     }
 
+    // Strict IDOR protection: ONLY uses verified session.sub, NEVER trusts URL/query/body user IDs
     if (url.pathname === "/api/vault") {
       const session = await verifyToken(request.headers.get("Authorization"), env.SESSION_SECRET);
       if (!session) return json({ error: "Unauthorized" }, 401, origin, env);
@@ -239,6 +323,9 @@ export async function onRequest({ request, env }) {
     if (err && err.message === "PAYLOAD_TOO_LARGE") {
       return json({ error: "Payload too large" }, 413, origin, env);
     }
-    return json({ error: "Internal server error: " + (err && err.message ? err.message : "unknown") }, 500, origin, env);
+    if (err && err.message === "UNSUPPORTED_MEDIA") {
+      return json({ error: "Content-Type must be application/json" }, 415, origin, env);
+    }
+    return json({ error: "Internal server error" }, 500, origin, env);
   }
 }
